@@ -2,6 +2,10 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
+  <!-- Без кешування. Надійно це працює лише разом із HTTP-заголовками сервера (Cache-Control: no-store) -->
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#1f4560">
@@ -31,7 +35,7 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #eef6fa;
+  --color-bg: #fafafa;
   --color-surface: #ffffff;
   --color-border: #6e98b3;
   --color-text: #183446;
@@ -243,6 +247,62 @@ body {
   transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .4s ease !important;
 }
 
+/* ===== Modal (попап із пам’яткою) ===== */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  visibility: hidden; /* закритий попап не фокусується і не читається скрінрідером */
+  opacity: 0;
+  transition: opacity var(--duration) ease, visibility 0s var(--duration);
+}
+.modal--open { visibility: visible; opacity: 1; transition-delay: 0s; }
+.modal__overlay { position: absolute; inset: 0; background: rgba(8, 20, 28, .6); }
+.modal__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  max-height: 100%; /* картка завжди вміщується між відступами, а довгий текст скролиться всередині */
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  transform: translateY(16px);
+  transition: transform .3s ease;
+}
+.modal--open .modal__panel { transform: none; }
+.modal__header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--color-border); }
+.modal__title { margin: 0; font-size: 1.125rem; line-height: 1.3; }
+.modal__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
+body.is-modal-open { overflow: hidden; }
+
+/* ===== Memo (текст пам’ятки: у HTML пишемо звичайні h3, p, ol, ul, strong, a) ===== */
+.memo { font-size: .9375rem; line-height: 1.55; }
+.memo > :first-child { margin-top: 0; }
+.memo h3 { margin: 20px 0 8px; font-size: 1.0625rem; line-height: 1.3; }
+.memo p { margin: 0 0 12px; }
+.memo ol, .memo ul { margin: 0 0 12px; padding-left: 22px; }
+.memo li { margin-bottom: 8px; padding-left: 4px; }
+.memo li > ul, .memo li > ol { margin: 8px 0 0; }
+.memo li::marker { color: var(--color-accent); font-weight: 600; }
+.memo a { color: var(--color-accent); text-decoration: underline; }
+.memo__lead { color: var(--color-text-muted); font-style: italic; }
+.memo__callout { margin: 16px 0; padding: 12px 14px; border-left: 4px solid var(--color-danger); border-radius: 0 var(--radius) var(--radius) 0; background: var(--color-bg); }
+.memo__callout h3 { margin-top: 0; color: var(--color-danger); }
+.memo__callout > :last-child { margin-bottom: 0; }
+.memo__note { margin: 16px 0 0; font-weight: 600; text-align: center; }
+
+@media (min-width: 640px) {
+  .modal { padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .modal__body { padding: 20px 24px 24px; }
+}
+
 /* ===== Анімації ===== */
 @keyframes fade-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -258,7 +318,7 @@ body {
   .form__fields { grid-template-columns: 1fr 1fr; }
   .field--half { grid-column: auto; }
   .control, .radio__text { background-color: var(--color-bg); }
-  .button { width: auto; min-width: 240px; }
+  /* .button { width: auto; min-width: 240px; } */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -533,6 +593,9 @@ body {
       <span class="header__title">Заявка на навчання</span>
     </div>
     <div class="header__actions">
+      <button class="icon-button" type="button" id="info-button" aria-label="Пам’ятка для менеджера" aria-haspopup="dialog" aria-controls="info-modal">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+      </button>
       <button class="icon-button" type="button" id="theme-toggle" aria-label="Змінити тему">
         <svg class="icon-button__icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
       </button>
@@ -560,6 +623,116 @@ body {
     <!-- Місце під контакти, версію, юридичну інформацію -->
     <span class="footer__text">ВЕТСТАР, 044-344-1602</span>
   </footer>
+
+  <!-- Попап із пам’яткою. Текст пам’ятки редагується тут, у блоці .memo; JS лише показує/ховає попап -->
+  <div class="modal" id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title" aria-hidden="true">
+    <div class="modal__overlay" data-modal-close></div>
+    <div class="modal__panel">
+      <div class="modal__header">
+        <h2 class="modal__title" id="info-title">Пам’ятка щодо організації навчання</h2>
+        <button class="icon-button modal__close" type="button" data-modal-close aria-label="Закрити">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+    <div class="modal__body">
+      <div class="memo">
+        <p class="memo__lead"><strong>Обов’язково для ознайомлення перед заповненням анкети на навчання.</strong></p>
+
+        <h3>Вступ</h3>
+        <p class="memo__lead">Для резервування дати, часу, побажань та інших організаційних моментів необхідно обов’язково заповнити анкету на навчання. Саме на її основі формується графік проведення навчань технічними консультантами.</p>
+
+        <h3>Основні організаційні вимоги</h3>
+        <ol>
+          <li>
+            <strong>Обов’язкова присутність менеджера під час навчання.</strong>
+            Незалежно від обраного формату проведення (офлайн або онлайн), менеджер обов’язково має бути присутнім безпосередньо під час навчання та мати можливість комунікувати з клієнтом і технічним консультантом.
+            Якщо менеджер не має можливості бути присутнім у запропоновану дату, необхідно заздалегідь узгодити інший зручний час для всіх трьох сторін: клієнта, менеджера та технічного консультанта.
+            <strong>Навчання без присутності менеджера не проводиться.</strong>
+          </li>
+
+          <li>
+            <strong>Завчасне узгодження дати навчання.</strong>
+            Усі дати навчання необхідно узгоджувати <strong>не пізніше ніж за тиждень</strong> до бажаної дати.
+            Це необхідно для якісної підготовки технічного консультанта та створення <strong>персоналізованої презентації</strong> з урахуванням конкретного клієнта, його потреб і продукції, яка може бути йому цікавою.
+          </li>
+
+          <li>
+            <strong>Активна участь менеджера в навчанні.</strong>
+            Менеджер має не просто бути присутнім, а й уважно слухати та брати участь у навчанні.
+            Це необхідно для того, щоб менеджер також добре орієнтувався в асортименті, особливостях продукції, її перевагах та міг надалі самостійно відповідати на поширені запитання клієнтів.
+          </li>
+
+          <li>
+            <strong>Вимоги до проведення презентацій GIGI.</strong>
+            Презентація продукції GIGI технічним консультантом має проводитися з використанням ноутбука та демонстрацією підготовленої презентації, а не лише каталогу в руках.
+            Водночас менеджер повинен <strong>добре орієнтуватися в каталозі продукції</strong> та бути готовим за потреби <strong>самостійно провести презентацію</strong> для клієнта.
+          </li>
+
+          <li>
+            <strong>Попереднє узгодження теми навчання.</strong>
+            Тема та основний напрям навчання обов’язково мають бути узгоджені заздалегідь.
+            Це дає можливість технічному консультанту якісно підготуватися, підібрати необхідну інформацію та сформувати презентацію відповідно до потреб конкретного клієнта.
+          </li>
+
+          <li>
+            <strong>Узгодження часових обмежень із клієнтом.</strong>
+            <strong>Перед погодженням дати обов’язково з’ясуйте, скільки часу клієнт готовий приділити навчанню.</strong>
+            Це важливо для правильного планування структури та наповнення презентації, щоб максимально ефективно використати відведений час.
+          </li>
+
+          <li>
+            <strong>Підготовка інформації для технічного консультанта.</strong>
+            Перед проведенням навчання менеджер має підготувати та передати технічному консультанту інформацію про клієнта відповідно до типу торгової точки (ВК / ВА / ЗМ).
+            <ul>
+              <li>
+                <strong>Історія співпраці з клієнтом:</strong>
+                коротка інформація про співпрацю, попередні закупівлі та продукцію, яку клієнт раніше замовляв.
+              </li>
+              <li>
+                <strong>Результати Store-check:</strong>
+                що наразі використовує клієнт, якими позиціями цікавиться, яка продукція представлена на полицях, які потреби та запити має. Ця інформація необхідна для підбору найбільш релевантної продукції для презентації.
+              </li>
+              <li>
+                <strong>Інформація про спеціалістів:</strong>
+                наявність у клініці вузькопрофільних спеціалістів (дерматологів, кардіологів, фахівців із візуальної діагностики, хірургів, ортопедів, неврологів тощо).
+              </li>
+            </ul>
+          </li>
+        </ol>
+
+        <div class="memo__callout">
+          <h3>Важливо! Оцініть доцільність проведення навчання</h3>
+          <p>Перед заповненням анкети менеджер має <strong>раціонально оцінити, наскільки доцільним та своєчасним буде проведення навчання саме для цього клієнта.</strong></p>
+          <ol>
+            <li><strong>Закупівельна активність:</strong> чи здійснює клієнт закупівлі, які обсяги та частота замовлень?</li>
+            <li><strong>Готовність до навчання:</strong> чи зацікавлений клієнт у навчанні та чи є реальна потреба в отриманні додаткової інформації про продукцію?</li>
+            <li><strong>Актуальність часу:</strong> чи є запропонована дата та час зручними для клієнта? Чи зможе він повноцінно приділити увагу навчанню?</li>
+            <li><strong>Потенціал співпраці:</strong> чи є можливості для розвитку співпраці, розширення асортименту та збільшення продажів?</li>
+            <li><strong>Інші важливі фактори:</strong> будь-які обставини, які можуть вплинути на ефективність проведення навчання.</li>
+          </ol>
+
+          <h3>Календарі технічних консультантів</h3>
+          <p>Перед заповненням анкети перевірте доступність дат у календарі відповідного технічного консультанта.</p>
+          <ul>
+            <li><strong>Ірина Краснянчук</strong> — <a href="#" target="_blank" rel="noopener">календар тут</a>.</li>
+            <li><strong>Люба Дєткович</strong> — <a href="#" target="_blank" rel="noopener">календар тут</a>.</li>
+            <li><strong>Олена Душка</strong> — <a href="#" target="_blank" rel="noopener">календар тут</a>.</li>
+          </ul>
+          <p>Зверніть увагу: наявність вільного часу в календарі ще не означає автоматичного підтвердження навчання. Дата та час остаточно узгоджуються з урахуванням можливостей усіх учасників і підтверджуються в робочому порядку.</p>
+        </div>
+
+        <p class="memo__note">Лише за умови злагодженої роботи менеджера, технічного консультанта та клієнта ми зможемо досягати необхідного результату, підвищувати рівень знань про продукцію та розвивати нашу співпрацю!</p>
+
+        <p><strong>З повагою та любов’ю,<br>Ваш ВЕТСТАР! ❤️</strong></p>
+      </div>
+    </div>
+
+
+
+    
+    </div>
+  </div>
 
   <script>
 
@@ -661,7 +834,7 @@ var THEME_FADE_MS = 400;
    Мають збігатися з --color-surface і --color-bg у CSS. */
 var THEME_COLORS = {
   dark:  { header: '#1f4560', background: '#183446' },
-  light: { header: '#ffffff', background: '#eef6fa' }
+  light: { header: '#ffffff', background: '#fafafa' }
 };
 
 /* ============: END config theme :============ */
@@ -735,7 +908,7 @@ var FORM_FIELDS = [
 
   { name: 'contactPhone', type: 'tel', label: 'Телефон контактної особи', required: true, half: true,
     placeholder: '+38 (099) 999 99 99', autocomplete: 'tel', mask: 'phone',
-    hint: 'Бажано з Telegram. Для організаційних питань: пошти співробітників, розсилка банера із запрошенням' },
+    hint: 'Бажано з Telegram' },
 
   { name: 'date', type: 'date', label: 'Бажана дата', required: true, half: true,
     hint: 'Найближча дата — завтра, у вихідні не працюємо' },
@@ -990,7 +1163,7 @@ async function apiGetLists() {
     return MOCK_LISTS;
   }
 
-  var response = await fetch(url);
+  var response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error('GET: HTTP ' + response.status);
   }
@@ -1733,6 +1906,56 @@ function buildForm() {
 /* ============: END form: build and events :============ */
 
 
+/* ============: START info modal :============ */
+
+var infoModalElement = null;
+var infoButtonElement = null;
+
+function isInfoModalOpen() {
+  return infoModalElement.classList.contains('modal--open');
+}
+
+function openInfoModal() {
+  infoModalElement.classList.add('modal--open');
+  infoModalElement.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('is-modal-open');
+  infoModalElement.querySelector('.modal__body').scrollTop = 0;
+  infoModalElement.querySelector('.modal__close').focus();
+  logInfo('Пам’ятку відкрито');
+}
+
+function closeInfoModal() {
+  infoModalElement.classList.remove('modal--open');
+  infoModalElement.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('is-modal-open');
+  infoButtonElement.focus();
+  logInfo('Пам’ятку закрито');
+}
+
+/* Закриття: хрестик, клік по темному фону (елементи з data-modal-close) */
+function handleInfoModalClick(event) {
+  if (event.target.closest('[data-modal-close]')) {
+    closeInfoModal();
+  }
+}
+
+function handleDocumentKeydown(event) {
+  if (event.key === 'Escape' && isInfoModalOpen()) {
+    closeInfoModal();
+  }
+}
+
+function initInfoModal() {
+  infoModalElement = document.getElementById('info-modal');
+  infoButtonElement = document.getElementById('info-button');
+  infoButtonElement.addEventListener('click', openInfoModal);
+  infoModalElement.addEventListener('click', handleInfoModalClick);
+  document.addEventListener('keydown', handleDocumentKeydown);
+}
+
+/* ============: END info modal :============ */
+
+
 /* ============: START init :============ */
 
 function init() {
@@ -1746,6 +1969,7 @@ function init() {
   submitButton = document.getElementById('submit-button');
 
   initTheme();
+  initInfoModal();
   buildForm(); // форма будується одразу, але лишається прихованою до відповіді сервера
 
   formElement.addEventListener('input', handleFormInput);
