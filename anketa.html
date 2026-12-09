@@ -239,13 +239,9 @@ body {
 }
 .collapse__inner { min-height: 0; overflow: hidden; }
 
-/* ===== Плавна зміна теми (клас на <html> ставить theme.js на 0.4 с) ===== */
-.theme-transition,
-.theme-transition *,
-.theme-transition *::before,
-.theme-transition *::after {
-  transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .4s ease !important;
-}
+/* ===== Плавна зміна теми (View Transitions: браузер робить знімки «до/після» і плавно змішує їх) ===== */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .3s; animation-timing-function: ease; }
 
 /* ===== Modal (попап із пам’яткою) ===== */
 .modal {
@@ -828,7 +824,6 @@ var LOG_LEVELS = { debug: 1, info: 2, warn: 3, error: 4 };
    Порядок вибору: збережений вибір користувача (localStorage) → тема Telegram → DEFAULT_THEME. */
 var THEME_STORAGE_KEY = 'training-form-theme';
 var DEFAULT_THEME = 'dark';
-var THEME_FADE_MS = 400;
 
 /* header — колір адресного рядка / шапки Telegram, background — колір фону Telegram.
    Мають збігатися з --color-surface і --color-bg у CSS. */
@@ -1071,20 +1066,17 @@ function applyTheme(theme) {
   logDebug('Тему застосовано:', theme);
 }
 
-function removeThemeFade() {
-  document.documentElement.classList.remove('theme-transition');
-}
-
 function toggleTheme() {
   var currentTheme = document.documentElement.getAttribute('data-theme');
   var nextTheme = currentTheme === 'light' ? 'dark' : 'light';
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Плавна зміна кольорів (якщо користувач не вимкнув анімації в системі)
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.documentElement.classList.add('theme-transition');
-    setTimeout(removeThemeFade, THEME_FADE_MS);
+  // Плавний перехід усієї сторінки одним кадром; без підтримки браузером — миттєва зміна
+  if (document.startViewTransition && !reduceMotion) {
+    document.startViewTransition(function () { applyTheme(nextTheme); });
+  } else {
+    applyTheme(nextTheme);
   }
-  applyTheme(nextTheme);
   saveTheme(nextTheme);
   logInfo('Тему змінено на:', nextTheme);
 }
