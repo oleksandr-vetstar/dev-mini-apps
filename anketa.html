@@ -743,8 +743,8 @@ var FORM_FIELDS = [
   { name: 'time', type: 'time', label: 'Бажаний час', required: true, half: true,
     hint: 'Робочий час: з 09:00 до 18:00' },
 
-  { name: 'consultant', type: 'select', label: 'Технічний консультант', required: true,
-    source: 'consultants' },
+  { name: 'expertId', type: 'select', label: 'Технічний консультант', required: true,
+    source: 'experts' },
 
   { name: 'consultantComment', type: 'textarea', label: 'Коментар для технічного консультанта', required: false,
     placeholder: 'Зауваження, побажання' }
@@ -772,7 +772,12 @@ var submitButton;
 /* Усі створені поля: ім’я → { field, wrapper, control, errorElement } */
 var fieldItems = {};
 
-/* Списки з відповіді перевірки доступу: { managers: [...], consultants: [...] }; null, якщо їх там не було */
+/* Дані з відповіді перевірки доступу:
+   {
+     experts: [{ value, label }],
+     manager: { id, fullname, email, tg_id }
+   }
+*/
 var accessLists = null;
 
 /* ============: END state :============ */
@@ -1106,26 +1111,28 @@ function denyAccess(message) {
    2) [ { manager_id, manager_fullname, manager_email, consultants: [...] } ]     — масив з одним елементом
    Повертає null, якщо у відповіді немає жодного менеджера. */
 function parseAccessLists(data) {
-  var managers = [];
-  var consultants = [];
+  var payload = Array.isArray(data) ? data[0] : data;
 
-  if (Array.isArray(data)) {
-    var entry = data[0];
-    if (entry && entry.manager_id !== undefined && entry.manager_id !== null && entry.manager_id !== '') {
-      managers.push({ type: 'manager', value: entry.manager_id, label: entry.manager_fullname || '' });
-      consultants = Array.isArray(entry.consultants) ? entry.consultants : [];
-    }
-  } else if (data && Array.isArray(data.managers)) {
-    managers = data.managers;
-    consultants = Array.isArray(data.consultants) ? data.consultants : [];
-  }
-
-  if (managers.length === 0) {
+  if (!payload || typeof payload !== 'object') {
     return null;
   }
-  return { managers: managers, consultants: consultants };
-}
 
+  if (!Array.isArray(payload.experts) || !payload.manager) {
+    return null;
+  }
+
+  return {
+    experts: payload.experts.map(function (expert) {
+      return {
+        value: expert.ID_expert,
+        label: expert.fullname.trim()
+      };
+    }),
+
+    // Зберігаємо повний об'єкт менеджера
+    manager: payload.manager
+  };
+}
 /* Повертає true, якщо доступ є і можна показувати форму.
    В усіх інших випадках сама показує помилку або виконує перехід і повертає false. */
 async function runAccessCheck() {
@@ -1157,7 +1164,7 @@ async function runAccessCheck() {
   // Відповідь зі списками: доступ є, якщо в ній є хоча б один менеджер
   accessLists = parseAccessLists(data);
   if (accessLists) {
-    logInfo('Доступ надано. Менеджерів:', accessLists.managers.length, 'консультантів:', accessLists.consultants.length);
+    logInfo('Доступ надано.');
     return true;
   }
   if (Array.isArray(data) || Array.isArray(data.managers)) {
@@ -1592,17 +1599,22 @@ function validateForm() {
 
 function collectFormData() {
   var data = {};
+
   for (var i = 0; i < FORM_FIELDS.length; i++) {
     var item = fieldItems[FORM_FIELDS[i].name];
+
     if (isFieldVisible(item)) {
       data[item.field.name] = getFieldValue(item);
     }
   }
-  // Якщо у списку рівно один менеджер — це той, хто відкрив анкету; передаємо його id
-  if (accessLists && accessLists.managers.length === 1) {
-    data.managerId = accessLists.managers[0].value;
+
+  // Додаємо дані менеджера, отримані під час перевірки доступу
+  if (accessLists && accessLists.manager) {
+    data.manager = accessLists.manager;
   }
+
   data.submittedAt = new Date().toISOString();
+
   return data;
 }
 
