@@ -117,9 +117,99 @@ body {
 .page { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 16px 32px; }
 .form__title { margin: 0 0 20px; font-size: 1.375rem; line-height: 1.25; }
 .form__fields { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
-.form__status { min-height: 1.5em; margin: 0 0 16px; }
-.form__status--error { color: var(--color-danger); }
-.form__status--success { color: var(--color-success); }
+.form__status { display: none; }
+
+/* ===== Централізовані системні сповіщення ===== */
+.toast-stack {
+  position: fixed;
+  z-index: 1000;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: visible;
+  pointer-events: none;
+}
+.toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 15px 12px 18px;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, .28);
+  pointer-events: auto;
+  animation: toast-in .28s cubic-bezier(.2,.8,.2,1) both;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.toast--success { border-color: var(--color-success); }
+.toast--error { border-color: var(--color-danger); }
+.toast--warning { border-color: #e6ad4c; }
+.toast__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 19px;
+  font-weight: 700;
+  background: var(--color-accent-soft);
+}
+.toast--success .toast__icon { color: var(--color-success); background: rgba(110, 231, 183, .13); }
+.toast--error .toast__icon { color: var(--color-danger); background: rgba(255, 138, 138, .13); }
+.toast--warning .toast__icon { color: #e6ad4c; background: rgba(230, 173, 76, .13); }
+.toast__message { margin: 0; min-width: 0; font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+.toast__close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.toast__close:hover { color: var(--color-text); background: var(--color-accent-soft); }
+.toast__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.toast__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: toast-progress 6s linear forwards;
+}
+.toast.is-leaving { animation: toast-out .2s ease forwards; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(-8px) scale(.98); }
+}
+@keyframes toast-progress { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast.is-leaving, .toast__progress { animation: none !important; }
+}
 
 /* ===== Field (обгортка: підпис + контрол + підказка + помилка) ===== */
 .field { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 18px; }
@@ -198,29 +288,78 @@ body {
 .button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .button:disabled { opacity: .6; cursor: progress; }
 
-/* ===== Gate (екран перевірки доступу при вході з Telegram) ===== */
+/* ===== Gate (перевірка доступу та акуратний екран помилки) ===== */
 .gate {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
   min-height: 50vh;
-  padding: 24px 0;
+  padding: 32px 16px;
   text-align: center;
 }
+.gate__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 30px 28px 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 34px rgba(24, 52, 70, .10);
+}
+.gate__visual {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 2px;
+  border: 1px solid var(--color-accent-soft);
+  border-radius: 18px;
+  color: var(--color-accent-2);
+  background: var(--color-accent-soft);
+}
+.gate__visual svg { width: 29px; height: 29px; }
 .gate__spinner {
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   border: 3px solid var(--color-accent-soft);
   border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin .8s linear infinite;
 }
-.gate__text { margin: 0; color: var(--color-text-muted); }
-.gate__retry { max-width: 320px; }
-.gate--error .gate__spinner { display: none; }
+.gate__text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.gate__hint {
+  max-width: 320px;
+  margin: 0 0 4px;
+  color: var(--color-text-muted);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.gate__retry {
+  width: auto;
+  min-width: 190px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 11px;
+  font-size: .9375rem;
+}
+.gate--error .gate__visual { color: var(--color-danger); border-color: rgba(217, 78, 78, .2); background: rgba(217, 78, 78, .09); }
+:root:not([data-theme="light"]) .gate--error .gate__visual { border-color: rgba(255, 138, 138, .2); background: rgba(255, 138, 138, .1); }
 .gate--error .gate__text { color: var(--color-danger); }
+@media (max-width: 480px) {
+  .gate { padding: 24px 10px; }
+  .gate__panel { padding: 26px 20px 22px; border-radius: 17px; }
+}
 
 /* ===== Collapse (плавна поява залежних полів) ===== */
 .collapse {
@@ -601,23 +740,31 @@ body.is-modal-open { overflow: hidden; }
   <main class="page">
     <!-- Екран перевірки доступу: показується першим, форма з’являється після відповіді сервера -->
     <section class="gate" id="gate">
-      <div class="gate__spinner" aria-hidden="true"></div>
-      <p class="gate__text" id="gate-text" role="status" aria-live="polite">Перевірка доступу…</p>
-      <button class="button button--primary gate__retry" type="button" id="gate-retry" hidden>Спробувати ще раз</button>
+      <div class="gate__panel">
+        <div class="gate__visual" aria-hidden="true">
+          <div class="gate__spinner"></div>
+          <svg class="gate__error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.2M12 16.3h.01"></path>
+          </svg>
+        </div>
+        <p class="gate__text" id="gate-text" role="status" aria-live="polite">Перевірка доступу…</p>
+        <p class="gate__hint" id="gate-hint">Будь ласка, зачекайте. Це займе лише кілька секунд.</p>
+        <button class="button button--primary gate__retry" type="button" id="gate-retry" hidden>Спробувати ще раз</button>
+      </div>
     </section>
 
     <form class="form" id="request-form" novalidate hidden>
       <h1 class="form__title">Заявка на проведення навчання</h1>
       <!-- Поля генеруються зі схеми FORM_FIELDS (блок «config form» у скрипті нижче) -->
       <div class="form__fields" id="form-fields"></div>
-      <p class="form__status" id="form-status" role="status"></p>
+      <p class="form__status" id="form-status" aria-hidden="true"></p>
       <button class="button button--primary" type="submit" id="submit-button">Надіслати заявку</button>
     </form>
   </main>
 
   <footer class="footer">
     <!-- Місце під контакти, версію, юридичну інформацію -->
-    <span class="footer__text">ВЕТСТАР, 044-344-1602</span>
+    <span class="footer__text">© 2026 ВЕТСТАР</span>
   </footer>
 
   <!-- Попап із пам’яткою. Текст пам’ятки редагується тут, у блоці .memo; JS лише показує/ховає попап -->
@@ -1254,6 +1401,14 @@ function showForm() {
 function setGateStatus(message, isError) {
   gateTextElement.textContent = message;
   gateElement.classList.toggle('gate--error', isError);
+  var gateHintElement = document.getElementById('gate-hint');
+  var gateErrorIcon = gateElement.querySelector('.gate__error-icon');
+  if (gateHintElement) {
+    gateHintElement.innerHTML = isError
+      ? 'Перевірте підключення до інтернету та повторіть спробу. Якщо проблема не зникне, зверніться до <a href="https://t.me/vetstar_support_bot" target="_blank">ІТ-відділу</a>.'
+      : 'Будь ласка, зачекайте. Це займе лише кілька секунд.';
+  }
+  if (gateErrorIcon) gateErrorIcon.hidden = !isError;
 }
 
 /* Відмова або помилка: або переходимо на fallbackUrl, або лишаємось і даємо спробувати ще раз */
@@ -1783,10 +1938,112 @@ function collectFormData() {
   return data;
 }
 
-function setStatus(message, type) {
-  statusElement.textContent = message;
-  statusElement.className = type ? 'form__status form__status--' + type : 'form__status';
+/* ============: START toast notifications :============ */
+
+var toastStackElement = null;
+var toastSequence = 0;
+var TOAST_DURATION = 6000;
+
+/* Контейнер створюється один раз і знаходиться поверх усього інтерфейсу */
+function getToastStack() {
+  if (toastStackElement) {
+    return toastStackElement;
+  }
+
+  toastStackElement = document.createElement('div');
+  toastStackElement.className = 'toast-stack';
+  toastStackElement.setAttribute('aria-label', 'Сповіщення');
+  toastStackElement.setAttribute('aria-live', 'polite');
+  toastStackElement.setAttribute('aria-relevant', 'additions');
+  document.body.appendChild(toastStackElement);
+
+  return toastStackElement;
 }
+
+function removeToast(toast) {
+  if (!toast || !toast.isConnected || toast.classList.contains('is-leaving')) {
+    return;
+  }
+
+  clearTimeout(toast.dismissTimer);
+  toast.classList.add('is-leaving');
+
+  toast.addEventListener('animationend', function () {
+    toast.remove();
+  }, { once: true });
+
+  /* Резерв на випадок вимкнених анімацій */
+  setTimeout(function () {
+    if (toast.isConnected) {
+      toast.remove();
+    }
+  }, 250);
+}
+
+/* type: success, error або warning */
+function showToast(message, type) {
+  if (!message) {
+    return;
+  }
+
+  var stack = getToastStack();
+  var toast = document.createElement('div');
+  var icon = document.createElement('span');
+  var text = document.createElement('p');
+  var close = document.createElement('button');
+  var progress = document.createElement('span');
+  var icons = {
+    success: '✓',
+    error: '!',
+    warning: '!'
+  };
+  var safeType = type === 'success' || type === 'error' ? type : 'warning';
+
+  toastSequence += 1;
+  toast.className = 'toast toast--' + safeType;
+  toast.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
+  toast.setAttribute('data-toast-id', String(toastSequence));
+
+  icon.className = 'toast__icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = icons[safeType];
+
+  text.className = 'toast__message';
+  text.textContent = message;
+
+  close.className = 'toast__close';
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Закрити сповіщення');
+  close.textContent = '×';
+  close.addEventListener('click', function () {
+    removeToast(toast);
+  });
+
+  progress.className = 'toast__progress';
+  progress.setAttribute('aria-hidden', 'true');
+
+  toast.appendChild(icon);
+  toast.appendChild(text);
+  toast.appendChild(close);
+  toast.appendChild(progress);
+  stack.appendChild(toast);
+
+  toast.dismissTimer = setTimeout(function () {
+    removeToast(toast);
+  }, TOAST_DURATION);
+
+  return toast;
+}
+
+/* Зберігаємо старий інтерфейс виклику, щоб не змінювати решту логіки форми */
+function setStatus(message, type) {
+  if (!message) {
+    return;
+  }
+  showToast(message, type);
+}
+
+/* ============: END toast notifications :============ */
 
 function resetForm() {
   formElement.reset();
@@ -1802,7 +2059,7 @@ async function handleSubmit(event) {
   setStatus('', '');
 
   if (!validateForm()) {
-    setStatus('Перевірте поля, виділені червоним', 'error');
+    setStatus('Будь ласка, заповніть усі обов’язкові поля та перевірте виділені значення.', 'warning');
     return;
   }
 
