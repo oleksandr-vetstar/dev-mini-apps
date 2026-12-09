@@ -772,6 +772,9 @@ var submitButton;
 /* Усі створені поля: ім’я → { field, wrapper, control, errorElement } */
 var fieldItems = {};
 
+/* Списки з відповіді перевірки доступу: { managers: [...], consultants: [...] }; null, якщо їх там не було */
+var accessLists = null;
+
 /* ============: END state :============ */
 
 
@@ -1097,6 +1100,32 @@ function denyAccess(message) {
   return false;
 }
 
+/* Приводить відповідь перевірки доступу до вигляду { managers: [...], consultants: [...] }.
+   Підтримуються два формати:
+   1) { managers: [{type, value, label}], consultants: [{type, value, label}] }  — поточний
+   2) [ { manager_id, manager_fullname, manager_email, consultants: [...] } ]     — масив з одним елементом
+   Повертає null, якщо у відповіді немає жодного менеджера. */
+function parseAccessLists(data) {
+  var managers = [];
+  var consultants = [];
+
+  if (Array.isArray(data)) {
+    var entry = data[0];
+    if (entry && entry.manager_id !== undefined && entry.manager_id !== null && entry.manager_id !== '') {
+      managers.push({ type: 'manager', value: entry.manager_id, label: entry.manager_fullname || '' });
+      consultants = Array.isArray(entry.consultants) ? entry.consultants : [];
+    }
+  } else if (data && Array.isArray(data.managers)) {
+    managers = data.managers;
+    consultants = Array.isArray(data.consultants) ? data.consultants : [];
+  }
+
+  if (managers.length === 0) {
+    return null;
+  }
+  return { managers: managers, consultants: consultants };
+}
+
 /* Повертає true, якщо доступ є і можна показувати форму.
    В усіх інших випадках сама показує помилку або виконує перехід і повертає false. */
 async function runAccessCheck() {
@@ -1124,7 +1153,21 @@ async function runAccessCheck() {
   // { ok: true, next_url: "https://…", params: { uid: 123, role: "manager", jwt: "..." } }
   // next_url не обов’язковий: без нього залишаємось на цій сторінці й показуємо анкету
   var data = result.data;
+
+  // Відповідь зі списками: доступ є, якщо в ній є хоча б один менеджер
+  accessLists = parseAccessLists(data);
+  if (accessLists) {
+    logInfo('Доступ надано. Менеджерів:', accessLists.managers.length, 'консультантів:', accessLists.consultants.length);
+    return true;
+  }
+  if (Array.isArray(data) || Array.isArray(data.managers)) {
+    logWarn('У відповіді немає жодного менеджера — доступ не надано');
+    return denyAccess(ACCESS_TEXTS.denied);
+  }
+
+  // Старий формат: { ok: true, next_url, params }
   if (!data.ok) {
+    logWarn('Невідомий формат відповіді, поля:', Object.keys(data).join(', '));
     return denyAccess(ACCESS_TEXTS.denied);
   }
   if (data.next_url) {
@@ -1555,6 +1598,10 @@ function collectFormData() {
       data[item.field.name] = getFieldValue(item);
     }
   }
+  // Якщо у списку рівно один менеджер — це той, хто відкрив анкету; передаємо його id
+  if (accessLists && accessLists.managers.length === 1) {
+    data.managerId = accessLists.managers[0].value;
+  }
   data.submittedAt = new Date().toISOString();
   return data;
 }
@@ -1610,7 +1657,12 @@ async function loadAllLists() {
   logInfo('Завантаження списків з бекенду');
   var lists = null;
   try {
-    lists = await apiGetLists();
+    if (accessLists) {
+      // Списки вже прийшли у відповіді перевірки доступу — окремий GET не потрібен
+      lists = accessLists;
+    } else {
+      lists = await apiGetLists();
+    }
     logDebug('Отримано списки:', lists);
   } catch (error) {
     logError('Не вдалося завантажити списки:', error);
