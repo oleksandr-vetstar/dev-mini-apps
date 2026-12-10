@@ -27,6 +27,7 @@
   --color-on-accent: #183446;
   --color-danger: #ff8a8a;
   --color-success: #6ee7b7;
+  --color-warning: #ffc56b;
   --gradient-accent: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
   --radius: 10px;
   --duration: .25s;
@@ -48,6 +49,7 @@
   --color-on-accent: #ffffff;
   --color-danger: #d94e4e;
   --color-success: #13805a;
+  --color-warning: #9a5b00;
 }
 
 /* ===== База ===== */
@@ -214,6 +216,21 @@ body.is-notice-open { overflow: hidden; }
   .notice-modal, .notice-modal__panel { transition: none !important; }
 }
 
+/* ===== Зайняті дати технічного консультанта ===== */
+.expert-busy { margin-top: 4px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); overflow: hidden; }
+.expert-busy__summary { cursor: pointer; padding: 11px 14px; font-weight: 600; color: var(--color-text); }
+.expert-busy__summary::marker { color: var(--color-accent); }
+.expert-busy__content { padding: 0 14px 13px; color: var(--color-text-muted); font-size: .875rem; }
+.expert-busy__message { margin: 0; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.expert-busy__message--free { color: var(--color-success); font-weight: 600; }
+.expert-busy__message--error { color: var(--color-danger); }
+.expert-busy__list { margin: 0; padding: 0 0 0 22px; }
+.expert-busy__item { padding: 9px 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.expert-busy__item::marker { color: var(--color-accent); font-weight: 600; }
+.expert-busy__date { color: var(--color-text); font-weight: 600; }
+.expert-busy__retry { margin-top: 10px; min-height: 40px; padding: 8px 13px; border: 1px solid var(--color-border); border-radius: var(--radius); background: transparent; color: var(--color-text); font: inherit; cursor: pointer; }
+.expert-busy__retry:disabled { opacity: .55; cursor: not-allowed; }
+
 /* ===== Field (обгортка: підпис + контрол + підказка + помилка) ===== */
 .field { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 18px; }
 .field__label { font-weight: 600; font-size: .9375rem; }
@@ -246,6 +263,10 @@ body.is-notice-open { overflow: hidden; }
   background-position: right 14px center;
 }
 .control--invalid { border-color: var(--color-danger); }
+.control:disabled { opacity: .55; cursor: not-allowed; }
+.field__note { margin: 0; font-size: .8125rem; color: var(--color-text-muted); animation: fade-in var(--duration) ease; }
+.field__note:empty { display: none; }
+.field__note--warning { color: var(--color-warning); }
 
 /* ===== Radio group (кнопки-варіанти) ===== */
 .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -456,7 +477,7 @@ body.is-modal-open { overflow: hidden; }
   .form { padding: 28px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
   .form__fields { grid-template-columns: 1fr 1fr; }
   .field--half { grid-column: auto; }
-  .control, .radio__text { background-color: var(--color-bg); }
+  .control, .radio__text, .expert-busy { background-color: var(--color-bg); }
   /* .button { width: auto; min-width: 240px; } */
 }
 
@@ -925,7 +946,8 @@ var ACCESS_CONFIG = {
   deniedStatuses: [401, 403],          // HTTP-коди, які означають «доступ заборонено»
   fallbackUrl: '',                     // куди перенаправити при відмові/помилці; '' — нікуди: показуємо помилку і кнопку «Спробувати ще раз»
   fallbackDelayMs: 1500,               // пауза перед переходом, щоб користувач встиг прочитати повідомлення
-  allowedRedirectHosts: ['vetai.win']  // next_url із відповіді приймається лише по https і лише для цих доменів (та їхніх піддоменів)
+  allowedRedirectHosts: ['vetai.win'], // next_url із відповіді приймається лише по https і лише для цих доменів (та їхніх піддоменів)
+  stage: {"start": "start", "checking": "checking", "redirect": "redirect", "denied": "denied", "serverError": "serverError", "noConnection": "noConnection", "toFallback": "toFallback"}
 };
 
 var ACCESS_TEXTS = {
@@ -1021,7 +1043,25 @@ var PHONE_PATTERN = /^\+38 \(0\d{2}\) \d{3} \d{2} \d{2}$/; // +38 (099) 999 99 9
 var BOOKING_RULES = {
   minWorkingDaysAhead: 1,   // найближча дата = сьогодні + N робочих днів (N = minWorkingDaysAhead)
   workDayStart: '09:00',
-  workDayEnd: '18:00'
+  workDayEnd: '18:00',
+  trainingDurationMinutes: 60   // тривалість навчання для перевірки перетину із зайнятим часом консультанта
+};
+
+/* Поля, пов’язані з розкладом: дата й час активні лише після вибору консультанта */
+var SCHEDULE_FIELDS = {
+  expert: 'expertId',
+  date: 'date',
+  time: 'time'
+};
+
+var SCHEDULE_TEXTS = {
+  chooseExpert: 'Спочатку оберіть технічного консультанта',
+  checking: '⏳ Перевіряємо зайнятість консультанта на цю дату…',
+  checkFailed: '⚠️ Не вдалося перевірити зайнятість консультанта — див. блок «Зайняті дати» вище',
+  dateBusy: '⚠️ На цю дату консультант уже має заняття: ',
+  dateBusyEnd: '. Оберіть вільний час або іншу дату.',
+  timeBusy: 'Цей час уже зайнятий (',
+  timeBusyEnd: '). Оберіть інший час або іншу дату'
 };
 
 var FORM_FIELDS = [
@@ -1069,14 +1109,14 @@ var FORM_FIELDS = [
     placeholder: '+38 (099) 999 99 99', autocomplete: 'tel', mask: 'phone',
     hint: 'Бажано з Telegram' },
 
+  { name: 'expertId', type: 'select', label: 'Технічний консультант', required: true,
+    source: 'experts' },
+
   { name: 'date', type: 'date', label: 'Бажана дата', required: true, half: true,
     hint: 'Найближча дата — завтра, у вихідні не працюємо' },
 
   { name: 'time', type: 'time', label: 'Бажаний час', required: true, half: true,
     hint: 'Робочий час: з 09:00 до 18:00' },
-
-  { name: 'expertId', type: 'select', label: 'Технічний консультант', required: true,
-    source: 'experts' },
 
   { name: 'consultantComment', type: 'textarea', label: 'Коментар для технічного консультанта', required: false,
     placeholder: 'Зауваження, побажання' }
@@ -1111,6 +1151,12 @@ var fieldItems = {};
    }
 */
 var accessLists = null;
+
+/* Telegram ID менеджера, збережений під час початкової перевірки доступу. */
+var managerTelegramId = null;
+var expertBusyState = { expertId: '', entries: [], error: '', retryUsed: false, loading: false };
+/* Номер останнього запиту зайнятості: відповіді на старіші запити ігноруються */
+var expertBusyRequestNumber = 0;
 
 /* ============: END state :============ */
 
@@ -1358,6 +1404,11 @@ async function apiSendRequest(data) {
 /* Дані про користувача, який відкрив Mini App. У лог не пишемо: тут персональні дані.
    Сервер має перевіряти підпис initData, а не довіряти initDataUnsafe. */
 function buildAccessPayload() {
+  var telegramUserId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user
+    ? Number(tg.initDataUnsafe.user.id) : null;
+  if (Number.isFinite(telegramUserId) && telegramUserId > 0) {
+    managerTelegramId = telegramUserId;
+  }
   return {
     source: ACCESS_CONFIG.source,
     ts: new Date().toISOString(),
@@ -1366,7 +1417,8 @@ function buildAccessPayload() {
     themeParams: tg ? (tg.themeParams || {}) : {},
     platform: tg ? (tg.platform || 'unknown') : 'unknown',
     version: tg ? (tg.version || 'n/a') : 'n/a',
-    locationHref: location.href
+    locationHref: location.href,
+    stage: ACCESS_CONFIG.stage.start,
   };
 }
 
@@ -1501,6 +1553,10 @@ async function runAccessCheck() {
   // Відповідь зі списками: доступ є, якщо в ній є хоча б один менеджер
   accessLists = parseAccessLists(data);
   if (accessLists) {
+    var responseManagerTgId = Number(accessLists.manager && accessLists.manager.tg_id);
+    if (Number.isFinite(responseManagerTgId) && responseManagerTgId > 0) {
+      managerTelegramId = responseManagerTgId;
+    }
     logInfo('Доступ надано.');
     return true;
   }
@@ -1715,10 +1771,31 @@ function createField(field) {
 
   wrapper.appendChild(createLabel(field));
   wrapper.appendChild(control);
+  if (field.name === 'expertId') {
+    var busyDetails = createElement('details', 'expert-busy');
+    busyDetails.id = 'expert-busy-details';
+    var busySummary = createElement('summary', 'expert-busy__summary');
+    busySummary.textContent = '📅 Зайняті дати';
+    var busyContent = createElement('div', 'expert-busy__content');
+    busyContent.id = 'expert-busy-content';
+    busyContent.textContent = 'Оберіть технічного консультанта, щоб перевірити зайняті дати.';
+    busyDetails.appendChild(busySummary);
+    busyDetails.appendChild(busyContent);
+    wrapper.appendChild(busyDetails);
+  }
   if (field.hint) {
     var hint = createElement('p', 'field__hint');
     hint.textContent = field.hint;
     wrapper.appendChild(hint);
+  }
+  var noteElement = null;
+  if (field.name === SCHEDULE_FIELDS.date) {
+    // Повідомлення про зайнятість дати (не помилка, а інформація для менеджера)
+    noteElement = createElement('p', 'field__note');
+    noteElement.id = 'note-' + field.name;
+    noteElement.setAttribute('aria-live', 'polite');
+    control.setAttribute('aria-describedby', noteElement.id + ' ' + errorElement.id);
+    wrapper.appendChild(noteElement);
   }
   wrapper.appendChild(errorElement);
 
@@ -1735,6 +1812,7 @@ function createField(field) {
     collapse: collapse,
     control: control,
     errorElement: errorElement,
+    noteElement: noteElement,
     lastDependentElement: null
   };
   return outerElement;
@@ -1869,6 +1947,9 @@ function getFieldError(item) {
   var field = item.field;
   var value = getFieldValue(item);
 
+  if (isScheduleField(field.name) && item.control.disabled) {
+    return field.required ? SCHEDULE_TEXTS.chooseExpert : '';
+  }
   if (value === '') {
     if (!field.required) {
       return '';
@@ -1886,6 +1967,9 @@ function getFieldError(item) {
   }
   if (field.type === 'time' && (value < BOOKING_RULES.workDayStart || value > BOOKING_RULES.workDayEnd)) {
     return 'Робочий час: з ' + BOOKING_RULES.workDayStart + ' до ' + BOOKING_RULES.workDayEnd;
+  }
+  if (field.name === SCHEDULE_FIELDS.time) {
+    return getTimeBusyError(value);
   }
   return '';
 }
@@ -1973,7 +2057,7 @@ var NOTICE_PRESETS = {
   success: {
     type: 'success',
     title: 'Успіх',
-    message: 'Заявку успішно надіслано. Менеджер отримає підтвердження.',
+    message: 'Заявку успішно надіслано. Технічного консультанта буде проінформовано.',
     buttonLabel: 'Створити нову заявку'
   },
   sendError: {
@@ -2057,6 +2141,8 @@ function resetForm() {
     showFieldError(fieldItems[FORM_FIELDS[i].name], '');
   }
   updateVisibility();
+  resetExpertBusy('');
+  setScheduleFieldsEnabled(false);
 }
 
 async function handleSubmit(event) {
@@ -2129,10 +2215,371 @@ function fillSourceSelect(item, lists) {
 /* ============: END form: load lists from backend :============ */
 
 
+/* ============: START expert availability :============ */
+
+var EXPERT_BUSY_TEXTS = {
+  title: '📅 Зайняті дати',
+  choose: 'Оберіть технічного консультанта, щоб перевірити зайняті дати.',
+  loading: '⏳ Перевіряємо зайняті дати…',
+  free: '✅ Консультант вільний: запланованих занять немає, тож він може провести навчання.',
+  noManager: 'Не вдалося визначити Telegram ID менеджера. Перезапустіть застосунок у Telegram.',
+  error: '⚠️ Не вдалося отримати зайняті дати. Перевірте з’єднання та спробуйте ще раз.'
+};
+
+var EXPERT_BUSY_TIMEOUT_MS = 10000;
+
+/* Перетворює відповідь сервера на масив занять.
+   Порожня відповідь, [], {} або [{}] означають, що занять немає.
+   Невідомий формат — це помилка, а не «консультант вільний». */
+function parseExpertBusyResponse(responseText) {
+  if (responseText.trim() === '') {
+    return [];
+  }
+
+  var data = JSON.parse(responseText);
+
+  if (data && Array.isArray(data.data)) {
+    data = data.data;
+  }
+  if (!Array.isArray(data)) {
+    data = [data];
+  }
+
+  var entries = [];
+  for (var i = 0; i < data.length; i++) {
+    var entry = data[i];
+    if (!entry || Object.keys(entry).length === 0) {
+      continue;
+    }
+    if (!entry.formated_date) {
+      throw new Error('Невідомий формат відповіді: немає поля formated_date');
+    }
+    entries.push(entry);
+  }
+  return entries;
+}
+
+/* Сортує заняття: найближча дата — перша */
+function sortExpertBusyEntries(entries) {
+  entries.sort(function (first, second) {
+    var firstTime = Date.parse(first.dateTime && first.dateTime.start) || 0;
+    var secondTime = Date.parse(second.dateTime && second.dateTime.start) || 0;
+    return firstTime - secondTime;
+  });
+  return entries;
+}
+
+/* Заголовок акордеона; count = null — кількість ще невідома */
+function setExpertBusyTitle(count) {
+  var summary = document.querySelector('#expert-busy-details .expert-busy__summary');
+  if (count === null) {
+    summary.textContent = EXPERT_BUSY_TEXTS.title;
+  } else {
+    summary.textContent = EXPERT_BUSY_TEXTS.title + ' (' + count + ')';
+  }
+}
+
+function showExpertBusyMessage(content, text, modifier) {
+  var message = createElement('p', 'expert-busy__message');
+  if (modifier) {
+    message.classList.add('expert-busy__message--' + modifier);
+  }
+  message.textContent = text;
+  content.appendChild(message);
+}
+
+/* Один рядок списку: дата й час, нижче формат і клієнт */
+function createExpertBusyItem(entry) {
+  var item = createElement('li', 'expert-busy__item');
+
+  var dateLine = createElement('div', 'expert-busy__date');
+  dateLine.textContent = '🗓 ' + entry.formated_date;
+
+  var formatIcon = entry.format === 'Онлайн' ? '💻' : '📍';
+  var infoLine = createElement('div');
+  infoLine.textContent = formatIcon + ' ' + (entry.format || 'Формат не вказано') +
+    ', 👤 ' + (entry.name_client || 'Клієнта не вказано');
+
+  item.appendChild(dateLine);
+  item.appendChild(infoLine);
+  return item;
+}
+
+function createExpertBusyRetryButton() {
+  var retry = createElement('button', 'expert-busy__retry');
+  retry.type = 'button';
+  retry.textContent = expertBusyState.retryUsed ? 'Повторний запит уже використано' : 'Спробувати ще раз';
+  retry.disabled = expertBusyState.retryUsed;
+  retry.addEventListener('click', function () {
+    expertBusyState.retryUsed = true;
+    logInfo('Зайнятість: повторний запит');
+    checkExpertAvailability(expertBusyState.expertId);
+  });
+  return retry;
+}
+
+/* Малює вміст акордеона відповідно до expertBusyState */
+function renderExpertBusy() {
+  drawExpertBusy();
+  refreshScheduleChecks();
+}
+
+function drawExpertBusy() {
+  var content = document.getElementById('expert-busy-content');
+  content.innerHTML = '';
+  setExpertBusyTitle(null);
+
+  if (expertBusyState.expertId === '') {
+    showExpertBusyMessage(content, EXPERT_BUSY_TEXTS.choose);
+    return;
+  }
+  if (expertBusyState.loading) {
+    showExpertBusyMessage(content, EXPERT_BUSY_TEXTS.loading);
+    return;
+  }
+  if (expertBusyState.error) {
+    showExpertBusyMessage(content, expertBusyState.error, 'error');
+    content.appendChild(createExpertBusyRetryButton());
+    return;
+  }
+
+  setExpertBusyTitle(expertBusyState.entries.length);
+
+  if (expertBusyState.entries.length === 0) {
+    showExpertBusyMessage(content, EXPERT_BUSY_TEXTS.free, 'free');
+    return;
+  }
+
+  var list = createElement('ol', 'expert-busy__list');
+  for (var i = 0; i < expertBusyState.entries.length; i++) {
+    list.appendChild(createExpertBusyItem(expertBusyState.entries[i]));
+  }
+  content.appendChild(list);
+}
+
+/* Очищає акордеон (інший консультант або скидання форми) */
+function resetExpertBusy(expertId) {
+  expertBusyRequestNumber = expertBusyRequestNumber + 1;
+  expertBusyState = { expertId: expertId, entries: [], error: '', retryUsed: false, loading: false };
+  renderExpertBusy();
+}
+
+/* Запитує в сервера зайняті дати консультанта й показує результат */
+async function checkExpertAvailability(expertId) {
+  expertBusyRequestNumber = expertBusyRequestNumber + 1;
+  var requestNumber = expertBusyRequestNumber;
+
+  expertBusyState.entries = [];
+  expertBusyState.error = '';
+  expertBusyState.loading = true;
+  renderExpertBusy();
+
+  var managerId = Number(managerTelegramId);
+  if (!managerId) {
+    logWarn('Зайнятість: немає Telegram ID менеджера');
+    expertBusyState.loading = false;
+    expertBusyState.error = EXPERT_BUSY_TEXTS.noManager;
+    renderExpertBusy();
+    return;
+  }
+
+  var controller = new AbortController();
+  var timer = setTimeout(function () {
+    controller.abort();
+  }, EXPERT_BUSY_TIMEOUT_MS);
+
+  var entries = [];
+  var errorText = '';
+  try {
+    logInfo('Зайнятість: запит для консультанта', expertId);
+    var response = await fetch(API_CONFIG.accessWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        exprtID: Number(expertId),
+        manager_tg_id: managerId,
+        stage: 'appointed'
+      }),
+      signal: controller.signal
+    });
+    logInfo('Зайнятість: відповідь HTTP', response.status);
+    if (!response.ok) {
+      throw new Error('HTTP ' + response.status);
+    }
+    var responseText = await response.text();
+    logDebug('Зайнятість: тіло відповіді', responseText);
+    entries = sortExpertBusyEntries(parseExpertBusyResponse(responseText));
+    logInfo('Зайнятість: знайдено занять', entries.length);
+  } catch (error) {
+    logError('Зайнятість: не вдалося отримати дані', error);
+    errorText = EXPERT_BUSY_TEXTS.error;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (requestNumber !== expertBusyRequestNumber) {
+    logDebug('Зайнятість: застарілу відповідь проігноровано', expertId);
+    return;
+  }
+
+  expertBusyState.entries = entries;
+  expertBusyState.error = errorText;
+  expertBusyState.loading = false;
+  renderExpertBusy();
+}
+
+/* ============: END expert availability :============ */
+
+/* ============: START schedule: date & time vs expert busy slots :============ */
+
+function isScheduleField(name) {
+  return name === SCHEDULE_FIELDS.date || name === SCHEDULE_FIELDS.time;
+}
+
+/* Вмикає/вимикає дату й час. При вимкненні значення та помилки очищаються */
+function setScheduleFieldsEnabled(isEnabled) {
+  var names = [SCHEDULE_FIELDS.date, SCHEDULE_FIELDS.time];
+  for (var i = 0; i < names.length; i++) {
+    var item = fieldItems[names[i]];
+    if (!item) {
+      continue;
+    }
+    item.control.disabled = !isEnabled;
+    if (!isEnabled) {
+      item.control.value = '';
+      showFieldError(item, '');
+    }
+  }
+  updateDateBusyNote();
+  logDebug('Дата й час', isEnabled ? 'увімкнені' : 'вимкнені');
+}
+
+function formatTimeForUser(date) {
+  return padNumber(date.getHours()) + ':' + padNumber(date.getMinutes());
+}
+
+/* Проміжок зайнятості { start, end } із запису сервера; null — якщо дату не вдалося розібрати */
+function getBusyRange(entry) {
+  var start = new Date(entry.dateTime && entry.dateTime.start);
+  var end = new Date(entry.dateTime && entry.dateTime.end);
+  if (isNaN(start.getTime())) {
+    logWarn('Зайнятість: не вдалося розібрати дату', entry.formated_date);
+    return null;
+  }
+  if (isNaN(end.getTime()) || end <= start) {
+    end = new Date(start.getTime() + BOOKING_RULES.trainingDurationMinutes * 60000);
+  }
+  return { start: start, end: end };
+}
+
+/* Заняття консультанта на обрану дату (дата у форматі yyyy-mm-dd) */
+function getBusyEntriesForDate(dateValue) {
+  var result = [];
+  for (var i = 0; i < expertBusyState.entries.length; i++) {
+    var range = getBusyRange(expertBusyState.entries[i]);
+    if (range && formatDateForInput(range.start) === dateValue) {
+      result.push(range);
+    }
+  }
+  return result;
+}
+
+/* Шукає заняття, яке перетинається з навчанням, що почнеться в обрані дату й час.
+   Перетин: нове навчання починається раніше, ніж закінчується зайняте, і закінчується пізніше, ніж воно починається */
+function findBusyConflict(dateValue, timeValue) {
+  var timeParts = timeValue.split(':');
+  var start = parseInputDate(dateValue);
+  start.setHours(Number(timeParts[0]), Number(timeParts[1]), 0, 0);
+  var durationMinutes = Math.max(BOOKING_RULES.trainingDurationMinutes, 1);
+  var end = new Date(start.getTime() + durationMinutes * 60000);
+
+  for (var i = 0; i < expertBusyState.entries.length; i++) {
+    var entry = expertBusyState.entries[i];
+    var range = getBusyRange(entry);
+    if (range && start < range.end && end > range.start) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+/* Помилка для поля «час», якщо консультант у цей час зайнятий; '' — вільно */
+function getTimeBusyError(timeValue) {
+  var dateItem = fieldItems[SCHEDULE_FIELDS.date];
+  var dateValue = dateItem ? getFieldValue(dateItem) : '';
+  if (dateValue === '' || getDateError(dateValue) !== '') {
+    return ''; // з датою щось не так — про це вже скаже поле дати
+  }
+  var conflict = findBusyConflict(dateValue, timeValue);
+  if (!conflict) {
+    return '';
+  }
+  logInfo('Обраний час перетинається із заняттям:', conflict.formated_date);
+  return SCHEDULE_TEXTS.timeBusy + conflict.formated_date + SCHEDULE_TEXTS.timeBusyEnd;
+}
+
+/* Інформаційний рядок під датою: обрати консультанта / перевіряємо / зайняті години на цю дату */
+function updateDateBusyNote() {
+  var item = fieldItems[SCHEDULE_FIELDS.date];
+  if (!item || !item.noteElement) {
+    return;
+  }
+  var text = '';
+  var isWarning = false;
+  var dateValue = getFieldValue(item);
+
+  if (item.control.disabled) {
+    text = SCHEDULE_TEXTS.chooseExpert;
+  } else if (dateValue !== '' && getDateError(dateValue) === '') {
+    if (expertBusyState.loading) {
+      text = SCHEDULE_TEXTS.checking;
+    } else if (expertBusyState.error) {
+      text = SCHEDULE_TEXTS.checkFailed;
+      isWarning = true;
+    } else {
+      var ranges = getBusyEntriesForDate(dateValue);
+      if (ranges.length > 0) {
+        var parts = [];
+        for (var i = 0; i < ranges.length; i++) {
+          parts.push(formatTimeForUser(ranges[i].start) + ' — ' + formatTimeForUser(ranges[i].end));
+        }
+        text = SCHEDULE_TEXTS.dateBusy + parts.join(', ') + SCHEDULE_TEXTS.dateBusyEnd;
+        isWarning = true;
+      }
+    }
+  }
+  item.noteElement.textContent = text;
+  item.noteElement.classList.toggle('field__note--warning', isWarning);
+}
+
+/* Повторна перевірка дати й часу: після зміни дати або коли прийшли дані про зайнятість */
+function refreshScheduleChecks() {
+  updateDateBusyNote();
+  var timeItem = fieldItems[SCHEDULE_FIELDS.time];
+  if (timeItem && !timeItem.control.disabled && getFieldValue(timeItem) !== '') {
+    showFieldError(timeItem, getFieldError(timeItem));
+  }
+}
+
+/* ============: END schedule: date & time vs expert busy slots :============ */
+
+
 /* ============: START form: build and events :============ */
 
 function handleFormChange(event) {
   updateVisibility();
+  if (event.target.name === 'expertId') {
+    var selectedExpert = event.target.value;
+    logInfo('Обрано консультанта:', selectedExpert);
+    resetExpertBusy(selectedExpert);
+    setScheduleFieldsEnabled(selectedExpert !== '');
+    if (selectedExpert) {
+      checkExpertAvailability(selectedExpert);
+    }
+  }
+  if (event.target.name === SCHEDULE_FIELDS.date) {
+    refreshScheduleChecks(); // нова дата — перевіряємо і її, і вже обраний час
+  }
   var item = fieldItems[event.target.name];
   if (item && isFieldVisible(item)) {
     showFieldError(item, getFieldError(item));
@@ -2153,6 +2600,7 @@ function buildForm() {
     }
   }
   updateVisibility();
+  setScheduleFieldsEnabled(false); // дата й час — лише після вибору консультанта
   logInfo('Форму побудовано, полів:', FORM_FIELDS.length);
 }
 
