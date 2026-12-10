@@ -119,96 +119,99 @@ body {
 .form__fields { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
 .form__status { display: none; }
 
-/* ===== Централізовані системні сповіщення ===== */
-.toast-stack {
+/* ===== Popup повідомлень форми ===== */
+.notice-modal {
   position: fixed;
-  z-index: 1000;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  left: auto;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration) ease, visibility 0s var(--duration);
+}
+.notice-modal--open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+.notice-modal__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 20, 28, .72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.notice-modal__panel {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  width: min(460px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  overflow: visible;
-  pointer-events: none;
-}
-.toast {
-  position: relative;
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 32px;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 15px 12px 18px;
-  overflow: hidden;
+  gap: 14px;
+  width: min(100%, 440px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 30px 26px 24px;
   color: var(--color-text);
+  text-align: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  box-shadow: 0 12px 38px rgba(0, 0, 0, .28);
-  pointer-events: auto;
-  animation: toast-in .28s cubic-bezier(.2,.8,.2,1) both;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+  transform: translateY(14px) scale(.98);
+  transition: transform .28s cubic-bezier(.2,.8,.2,1);
 }
-.toast--success { border-color: var(--color-success); }
-.toast--error { border-color: var(--color-danger); }
-.toast--warning { border-color: #e6ad4c; }
-.toast__icon {
+.notice-modal--open .notice-modal__panel { transform: none; }
+.notice-modal__icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  font-size: 19px;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  font-size: 34px;
+  line-height: 1;
   font-weight: 700;
   background: var(--color-accent-soft);
 }
-.toast--success .toast__icon { color: var(--color-success); background: rgba(110, 231, 183, .13); }
-.toast--error .toast__icon { color: var(--color-danger); background: rgba(255, 138, 138, .13); }
-.toast--warning .toast__icon { color: #e6ad4c; background: rgba(230, 173, 76, .13); }
-.toast__message { margin: 0; min-width: 0; font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
-.toast__close {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
+.notice-modal--success .notice-modal__icon {
+  color: var(--color-success);
+  border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
+  background: color-mix(in srgb, var(--color-success) 13%, var(--color-surface));
+}
+.notice-modal--error .notice-modal__icon,
+.notice-modal--warning .notice-modal__icon {
+  color: var(--color-danger);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+}
+.notice-modal__title {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+.notice-modal--success .notice-modal__title { color: var(--color-success); }
+.notice-modal--error .notice-modal__title,
+.notice-modal--warning .notice-modal__title { color: var(--color-danger); }
+.notice-modal__message {
+  margin: 0;
   color: var(--color-text-muted);
-  background: transparent;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
-.toast__close:hover { color: var(--color-text); background: var(--color-accent-soft); }
-.toast__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.toast__progress {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: var(--color-accent);
-  transform-origin: left;
-  animation: toast-progress 6s linear forwards;
+.notice-modal__actions { width: 100%; margin-top: 6px; }
+.notice-modal__actions .button { width: 100%; }
+body.is-notice-open { overflow: hidden; }
+@media (max-width: 480px) {
+  .notice-modal__panel { padding: 26px 20px 22px; border-radius: 18px; }
 }
-.toast.is-leaving { animation: toast-out .2s ease forwards; }
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(12px) scale(.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes toast-out {
-  to { opacity: 0; transform: translateY(-8px) scale(.98); }
-}
-@keyframes toast-progress { to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .toast, .toast.is-leaving, .toast__progress { animation: none !important; }
+  .notice-modal, .notice-modal__panel { transition: none !important; }
 }
 
 /* ===== Field (обгортка: підпис + контрол + підказка + помилка) ===== */
@@ -428,10 +431,11 @@ body.is-modal-open { overflow: hidden; }
 .memo li::marker { color: var(--color-accent); font-weight: 600; }
 .memo a { color: var(--color-accent); text-decoration: underline; }
 .memo__lead { color: var(--color-text-muted); font-style: italic; }
+.memo__lead--red { color: var(--color-danger); font-size: 1.08rem; font-weight: 600; }
 .memo__callout { margin: 16px 0; padding: 12px 14px; border-left: 4px solid var(--color-danger); border-radius: 0 var(--radius) var(--radius) 0; background: var(--color-bg); }
 .memo__callout h3 { margin-top: 0; color: var(--color-danger); }
 .memo__callout > :last-child { margin-bottom: 0; }
-.memo__note { margin: 16px 0 0; font-weight: 600; text-align: center; }
+.memo__note { margin: 16px 0 0; font-weight: 600; text-align: justify; }
 
 @media (min-width: 640px) {
   .modal { padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -757,7 +761,6 @@ body.is-modal-open { overflow: hidden; }
       <h1 class="form__title">Заявка на проведення навчання</h1>
       <!-- Поля генеруються зі схеми FORM_FIELDS (блок «config form» у скрипті нижче) -->
       <div class="form__fields" id="form-fields"></div>
-      <p class="form__status" id="form-status" aria-hidden="true"></p>
       <button class="button button--primary" type="submit" id="submit-button">Надіслати заявку</button>
     </form>
   </main>
@@ -780,7 +783,7 @@ body.is-modal-open { overflow: hidden; }
 
     <div class="modal__body">
       <div class="memo">
-        <p class="memo__lead"><strong>Обов’язково для ознайомлення перед заповненням анкети на навчання.</strong></p>
+        <p class="memo__lead memo__lead--red"><strong>Обов’язково для ознайомлення перед заповненням анкети на навчання.</strong></p>
 
         <h3>Вступ</h3>
         <p class="memo__lead">Для резервування дати, часу, побажань та інших організаційних моментів необхідно обов’язково заповнити анкету на навчання. Саме на її основі формується графік проведення навчань технічними консультантами.</p>
@@ -877,6 +880,20 @@ body.is-modal-open { overflow: hidden; }
     </div>
   </div>
 
+  <!-- Модальне повідомлення форми. Закривається лише кнопкою всередині попапа. -->
+  <div class="notice-modal" id="notice-modal" role="dialog" aria-modal="true"
+       aria-labelledby="notice-title" aria-describedby="notice-message" aria-hidden="true">
+    <div class="notice-modal__overlay" aria-hidden="true"></div>
+    <div class="notice-modal__panel">
+      <div class="notice-modal__icon" id="notice-icon" aria-hidden="true">!</div>
+      <h2 class="notice-modal__title" id="notice-title">Помилка</h2>
+      <p class="notice-modal__message" id="notice-message"></p>
+      <div class="notice-modal__actions" id="notice-actions">
+        <button class="button button--primary" type="button" id="notice-confirm">Зрозуміло</button>
+      </div>
+    </div>
+  </div>
+
   <script>
 
 /* Порядок у скрипті:
@@ -955,7 +972,7 @@ var MOCK_LISTS = {
 /* Налаштування логів. Тільки тут потрібно міняти, щоб керувати логами.
    У продакшені ставте enabled: false — у логах є персональні дані з анкети. */
 var LOG_CONFIG = {
-  enabled: false,        // false — логи повністю вимкнені
+  enabled: true,        // false — логи повністю вимкнені
   level: 'debug',       // debug < info < warn < error (нижчі за рівень не виводяться)
   prefix: '[Анкета]'    // префікс у консолі
 };
@@ -1938,112 +1955,101 @@ function collectFormData() {
   return data;
 }
 
-/* ============: START toast notifications :============ */
+/* ============: START form message popups :============ */
 
-var toastStackElement = null;
-var toastSequence = 0;
-var TOAST_DURATION = 6000;
+/*
+ * Налаштування повідомлень:
+ * title — заголовок; message — основний текст; buttonLabel — текст кнопки.
+ * buttonLabel: false прибирає кнопку (у такому разі попап закривається програмно через closeNoticePopup()).
+ * type: success, error або warning.
+ */
+var NOTICE_PRESETS = {
+  validation: {
+    type: 'error',
+    title: 'Помилка',
+    message: 'Будь ласка, перевірте усі обов’язкові поля (позначені *) які потрібно заповнити, також можливо що поле не коректно заповнено.',
+    buttonLabel: 'Зараз виправлю'
+  },
+  success: {
+    type: 'success',
+    title: 'Успіх',
+    message: 'Заявку успішно надіслано. Менеджер отримає підтвердження.',
+    buttonLabel: 'Створити нову заявку'
+  },
+  sendError: {
+    type: 'error',
+    title: 'Помилка',
+    message: 'Не вдалося надіслати заявку. Перевірте з’єднання й спробуйте ще раз.',
+    buttonLabel: 'Зрозуміло'
+  }
+};
 
-/* Контейнер створюється один раз і знаходиться поверх усього інтерфейсу */
-function getToastStack() {
-  if (toastStackElement) {
-    return toastStackElement;
+var noticeModalElement = null;
+var noticeTriggerElement = null;
+
+function openNoticePopup(options) {
+  var settings = options || {};
+  var type = ['success', 'error', 'warning'].indexOf(settings.type) !== -1 ? settings.type : 'error';
+  var icons = { success: '✓', error: '!', warning: '!' };
+  var titleElement = document.getElementById('notice-title');
+  var messageElement = document.getElementById('notice-message');
+  var iconElement = document.getElementById('notice-icon');
+  var actionsElement = document.getElementById('notice-actions');
+  var confirmElement = document.getElementById('notice-confirm');
+
+  noticeTriggerElement = document.activeElement;
+  noticeModalElement.className = 'notice-modal notice-modal--' + type;
+  titleElement.textContent = settings.title || (type === 'success' ? 'Успіх' : 'Помилка');
+  messageElement.textContent = settings.message || '';
+  iconElement.textContent = settings.icon || icons[type];
+
+  if (settings.buttonLabel === false || settings.button === false) {
+    actionsElement.hidden = true;
+  } else {
+    actionsElement.hidden = false;
+    confirmElement.textContent = settings.buttonLabel || 'Зрозуміло';
   }
 
-  toastStackElement = document.createElement('div');
-  toastStackElement.className = 'toast-stack';
-  toastStackElement.setAttribute('aria-label', 'Сповіщення');
-  toastStackElement.setAttribute('aria-live', 'polite');
-  toastStackElement.setAttribute('aria-relevant', 'additions');
-  document.body.appendChild(toastStackElement);
-
-  return toastStackElement;
+  noticeModalElement.classList.add('notice-modal--open');
+  noticeModalElement.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('is-notice-open');
+  if (!actionsElement.hidden) {
+    confirmElement.focus();
+  }
+  logInfo('Відкрито модальне повідомлення:', titleElement.textContent);
 }
 
-function removeToast(toast) {
-  if (!toast || !toast.isConnected || toast.classList.contains('is-leaving')) {
+function closeNoticePopup() {
+  if (!noticeModalElement || !noticeModalElement.classList.contains('notice-modal--open')) {
     return;
   }
+  noticeModalElement.classList.remove('notice-modal--open');
+  noticeModalElement.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('is-notice-open');
+  if (noticeTriggerElement && typeof noticeTriggerElement.focus === 'function') {
+    noticeTriggerElement.focus();
+  }
+  logInfo('Модальне повідомлення закрито');
+}
 
-  clearTimeout(toast.dismissTimer);
-  toast.classList.add('is-leaving');
-
-  toast.addEventListener('animationend', function () {
-    toast.remove();
-  }, { once: true });
-
-  /* Резерв на випадок вимкнених анімацій */
-  setTimeout(function () {
-    if (toast.isConnected) {
-      toast.remove();
+function initNoticePopup() {
+  noticeModalElement = document.getElementById('notice-modal');
+  document.getElementById('notice-confirm').addEventListener('click', closeNoticePopup);
+  // Навмисно немає закриття кліком по фону або клавішею Escape.
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab' && noticeModalElement.classList.contains('notice-modal--open')) {
+      var confirmButton = document.getElementById('notice-confirm');
+      if (!confirmButton.closest('.notice-modal__actions').hidden) {
+        event.preventDefault();
+        confirmButton.focus();
+      } else {
+        event.preventDefault();
+      }
     }
-  }, 250);
-}
-
-/* type: success, error або warning */
-function showToast(message, type) {
-  if (!message) {
-    return;
-  }
-
-  var stack = getToastStack();
-  var toast = document.createElement('div');
-  var icon = document.createElement('span');
-  var text = document.createElement('p');
-  var close = document.createElement('button');
-  var progress = document.createElement('span');
-  var icons = {
-    success: '✓',
-    error: '!',
-    warning: '!'
-  };
-  var safeType = type === 'success' || type === 'error' ? type : 'warning';
-
-  toastSequence += 1;
-  toast.className = 'toast toast--' + safeType;
-  toast.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
-  toast.setAttribute('data-toast-id', String(toastSequence));
-
-  icon.className = 'toast__icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = icons[safeType];
-
-  text.className = 'toast__message';
-  text.textContent = message;
-
-  close.className = 'toast__close';
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Закрити сповіщення');
-  close.textContent = '×';
-  close.addEventListener('click', function () {
-    removeToast(toast);
   });
-
-  progress.className = 'toast__progress';
-  progress.setAttribute('aria-hidden', 'true');
-
-  toast.appendChild(icon);
-  toast.appendChild(text);
-  toast.appendChild(close);
-  toast.appendChild(progress);
-  stack.appendChild(toast);
-
-  toast.dismissTimer = setTimeout(function () {
-    removeToast(toast);
-  }, TOAST_DURATION);
-
-  return toast;
 }
 
-/* Зберігаємо старий інтерфейс виклику, щоб не змінювати решту логіки форми */
-function setStatus(message, type) {
-  if (!message) {
-    return;
-  }
-  showToast(message, type);
-}
-
-/* ============: END toast notifications :============ */
+/* ============: END form message popups :============ */
 
 function resetForm() {
   formElement.reset();
@@ -2056,10 +2062,8 @@ function resetForm() {
 async function handleSubmit(event) {
   event.preventDefault();
   logInfo('Спроба відправки форми');
-  setStatus('', '');
-
   if (!validateForm()) {
-    setStatus('Будь ласка, заповніть усі обов’язкові поля та перевірте виділені значення.', 'warning');
+    openNoticePopup(NOTICE_PRESETS.validation);
     return;
   }
 
@@ -2071,11 +2075,11 @@ async function handleSubmit(event) {
   try {
     await apiSendRequest(data);
     logInfo('Заявку надіслано');
-    setStatus('Заявку надіслано. Менеджер отримає підтвердження.', 'success');
+    openNoticePopup(NOTICE_PRESETS.success);
     resetForm();
   } catch (error) {
     logError('Не вдалося надіслати заявку:', error);
-    setStatus('Не вдалося надіслати заявку. Перевірте з’єднання й спробуйте ще раз.', 'error');
+    openNoticePopup(NOTICE_PRESETS.sendError);
   }
   submitButton.disabled = false;
   submitButton.textContent = 'Надіслати заявку';
@@ -2214,11 +2218,11 @@ function init() {
   gateRetryElement = document.getElementById('gate-retry');
   formElement = document.getElementById('request-form');
   fieldsElement = document.getElementById('form-fields');
-  statusElement = document.getElementById('form-status');
   submitButton = document.getElementById('submit-button');
 
   initTheme();
   initInfoModal();
+  initNoticePopup();
   buildForm(); // форма будується одразу, але лишається прихованою до відповіді сервера
 
   formElement.addEventListener('input', handleFormInput);
