@@ -268,6 +268,13 @@ body.is-notice-open { overflow: hidden; }
 .field__note:empty { display: none; }
 .field__note--warning { color: var(--color-warning); }
 
+/* ===== Пошук міста: список у потоці сторінки (absolute обрізав би .collapse__inner) ===== */
+.city-list { margin: 0; padding: 4px; list-style: none; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); animation: fade-in var(--duration) ease; }
+.city-list__item { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
+.city-list__item:hover, .city-list__item--active { background: var(--color-accent-soft); }
+.field__note--success { color: var(--color-success); }
+.field__retry { display: block; margin-top: 8px; min-height: 40px; padding: 8px 13px; border: 1px solid var(--color-border); border-radius: var(--radius); background: transparent; color: var(--color-text); font: inherit; cursor: pointer; }
+
 /* ===== Radio group (кнопки-варіанти) ===== */
 .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
 .radio { position: relative; flex: 1 1 auto; }
@@ -477,7 +484,7 @@ body.is-modal-open { overflow: hidden; }
   .form { padding: 28px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
   .form__fields { grid-template-columns: 1fr 1fr; }
   .field--half { grid-column: auto; }
-  .control, .radio__text, .expert-busy { background-color: var(--color-bg); }
+  .control, .radio__text, .expert-busy, .city-list { background-color: var(--color-bg); }
   /* .button { width: auto; min-width: 240px; } */
 }
 
@@ -989,6 +996,35 @@ var MOCK_LISTS = {
 /* ============: END config api :============ */
 
 
+/* ============: START config city :============ */
+
+var CITY_CONFIG = {
+  minChars: 3,          // з якої кількості символів починаємо пошук
+  debounceMs: 350,      // пауза після останньої літери перед запитом
+  timeoutMs: 8000,
+  maxResults: 20,
+  allowManual: false    // true — можна надіслати місто, введене вручну (тоді UA_ID буде порожнім)
+};
+
+var CITY_TEXTS = {
+  typeMore: 'Введіть щонайменше 3 літери',
+  loading: '⏳ Шукаємо населений пункт…',
+  choose: 'Оберіть населений пункт зі списку',
+  notFoundStart: '⚠️ Населений пункт «',
+  notFoundEnd: '» не знайдено. Перевірте написання.',
+  failed: '⚠️ Не вдалося виконати пошук. Перевірте з’єднання та спробуйте ще раз.',
+  selected: '✅ Обрано: '
+};
+
+/* Для режиму API_CONFIG.useMock */
+var MOCK_CITIES = [
+  { UA_ID: 'UA0000000000', name: 'Київ' },
+  { UA_ID: 'UA0000000001', name: 'Харків' }
+];
+
+/* ============: END config city :============ */
+
+
 /* ============: START config logger :============ */
 
 /* Налаштування логів. Тільки тут потрібно міняти, щоб керувати логами.
@@ -1085,8 +1121,12 @@ var FORM_FIELDS = [
       { value: 'offline', label: 'Офлайн' }
     ] },
 
+  { name: 'city', type: 'city', label: 'Місто проведення заходу', required: true,
+    placeholder: 'Почніть вводити назву',
+    showIf: { field: 'format', equals: 'offline' } },
+
   { name: 'address', type: 'text', label: 'Адреса проведення заходу', required: true,
-    placeholder: 'Місто, вулиця, будинок',
+    placeholder: 'Вулиця, будинок',
     showIf: { field: 'format', equals: 'offline' } },
 
   { name: 'topic', type: 'text', label: 'Тема навчання', required: true,
@@ -1754,6 +1794,9 @@ function createControl(field) {
   if (field.type === 'textarea') {
     return createTextarea(field);
   }
+  if (field.type === 'city') {
+    return createCityInput(field);
+  }
   return createInput(field);
 }
 
@@ -1789,8 +1832,8 @@ function createField(field) {
     wrapper.appendChild(hint);
   }
   var noteElement = null;
-  if (field.name === SCHEDULE_FIELDS.date) {
-    // Повідомлення про зайнятість дати (не помилка, а інформація для менеджера)
+  if (field.name === SCHEDULE_FIELDS.date || field.type === 'city') {
+    // Інформаційний рядок: зайнятість дати або стан пошуку міста (це ще не помилка валідації)
     noteElement = createElement('p', 'field__note');
     noteElement.id = 'note-' + field.name;
     noteElement.setAttribute('aria-live', 'polite');
@@ -1798,6 +1841,9 @@ function createField(field) {
     wrapper.appendChild(noteElement);
   }
   wrapper.appendChild(errorElement);
+  if (field.type === 'city') {
+    initCitySearch(wrapper, control, noteElement, errorElement);
+  }
 
   var outerElement = wrapper;
   var collapse = null;
@@ -1950,6 +1996,9 @@ function getFieldError(item) {
   if (isScheduleField(field.name) && item.control.disabled) {
     return field.required ? SCHEDULE_TEXTS.chooseExpert : '';
   }
+  if (field.type === 'city' && !cityState.selected && !CITY_CONFIG.allowManual) {
+    return CITY_TEXTS.choose;
+  }
   if (value === '') {
     if (!field.required) {
       return '';
@@ -2026,6 +2075,9 @@ function collectFormData() {
 
     if (isFieldVisible(item)) {
       data[item.field.name] = getFieldValue(item);
+      if (item.field.type === 'city') {
+        data.UA_ID = cityState.selected ? cityState.selected.UA_ID : ''; // '' — введено вручну
+      }
     }
   }
 
@@ -2057,7 +2109,7 @@ var NOTICE_PRESETS = {
   success: {
     type: 'success',
     title: 'Успіх',
-    message: 'Заявку успішно надіслано. Технічного консультанта буде проінформовано.',
+    message: 'Заявку успішно надіслано. Запис додано в Google Calendar технічного консультанта.',
     buttonLabel: 'Створити нову заявку'
   },
   sendError: {
@@ -2137,6 +2189,7 @@ function initNoticePopup() {
 
 function resetForm() {
   formElement.reset();
+  resetCitySearch();
   for (var i = 0; i < FORM_FIELDS.length; i++) {
     showFieldError(fieldItems[FORM_FIELDS[i].name], '');
   }
@@ -2213,6 +2266,279 @@ function fillSourceSelect(item, lists) {
 }
 
 /* ============: END form: load lists from backend :============ */
+
+
+/* ============: START city search :============ */
+
+var cityState = { selected: null, results: [], active: -1, timer: null, controller: null, request: 0, cache: new Map() };
+var cityElements = null; // { wrapper, input, list, note, error }
+
+function createCityInput(field) {
+  var input = createInput({ name: field.name, type: 'text', placeholder: field.placeholder });
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', 'city-list');
+  return input;
+}
+
+function initCitySearch(wrapper, input, note, error) {
+  var list = createElement('ul', 'city-list');
+  list.id = 'city-list';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Знайдені населені пункти');
+  list.hidden = true;
+  wrapper.insertBefore(list, input.nextSibling);
+  cityElements = { wrapper: wrapper, input: input, list: list, note: note, error: error };
+
+  input.addEventListener('input', handleCityInput);
+  input.addEventListener('keydown', handleCityKeydown);
+  input.addEventListener('focus', function () {
+    if (!cityState.selected && list.hidden && input.value.trim().length >= CITY_CONFIG.minChars) {
+      searchCity(input.value.trim());
+    }
+  });
+  // Тап по списку не повинен забирати фокус із поля
+  list.addEventListener('mousedown', function (event) { event.preventDefault(); });
+  list.addEventListener('click', function (event) {
+    var option = event.target.closest('[data-index]');
+    if (option) {
+      selectCity(cityState.results[Number(option.getAttribute('data-index'))]);
+    }
+  });
+  wrapper.addEventListener('focusout', function (event) {
+    if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) {
+      closeCityList();
+    }
+  });
+  document.addEventListener('click', function (event) {
+    if (!wrapper.contains(event.target)) {
+      closeCityList();
+    }
+  });
+}
+
+/* Скасовує відкладений і поточний запити; їхні відповіді буде проігноровано */
+function cancelCitySearch() {
+  clearTimeout(cityState.timer);
+  if (cityState.controller) {
+    cityState.controller.abort();
+    cityState.controller = null;
+  }
+  cityState.request += 1;
+}
+
+function setCityNote(text, modifier) {
+  var note = cityElements.note;
+  note.textContent = text;
+  note.className = 'field__note' + (modifier ? ' field__note--' + modifier : '');
+}
+
+function closeCityList() {
+  cityElements.list.hidden = true;
+  cityElements.input.setAttribute('aria-expanded', 'false');
+  cityElements.input.removeAttribute('aria-activedescendant');
+  cityState.active = -1;
+}
+
+function resetCitySearch() {
+  cancelCitySearch();
+  cityState.selected = null;
+  cityState.results = [];
+  closeCityList();
+  setCityNote('');
+}
+
+/* Будь-яка зміна тексту скасовує вибір: UA_ID завжди відповідає тому, що в полі */
+function handleCityInput() {
+  var query = cityElements.input.value.trim();
+  resetCitySearch();
+  showFieldError(fieldItems.city, '');
+
+  if (query === '') {
+    return;
+  }
+  if (query.length < CITY_CONFIG.minChars) {
+    setCityNote(CITY_TEXTS.typeMore);
+    return;
+  }
+  setCityNote(CITY_TEXTS.loading);
+  cityState.timer = setTimeout(function () { searchCity(query); }, CITY_CONFIG.debounceMs);
+}
+
+/* Відповідь сервера → масив { UA_ID, name }. Порожня відповідь, [], {}, [{}] — нічого не знайдено */
+function parseCityResponse(responseText) {
+  if (responseText.trim() === '') {
+    return [];
+  }
+  var data = JSON.parse(responseText);
+  if (Array.isArray(data) && data.length === 1 && data[0] && Array.isArray(data[0].data)) {
+    data = data[0];
+  }
+  if (data && Array.isArray(data.data)) {
+    data = data.data;
+  }
+  if (!Array.isArray(data)) {
+    data = [data];
+  }
+  var cities = [];
+  for (var i = 0; i < data.length; i++) {
+    var entry = data[i];
+    if (!entry || Object.keys(entry).length === 0) {
+      continue;
+    }
+    if (!entry.UA_ID || !entry.name) {
+      throw new Error('Невідомий формат відповіді: потрібні поля UA_ID та name');
+    }
+    cities.push({ UA_ID: String(entry.UA_ID), name: String(entry.name).trim() });
+  }
+  return cities.slice(0, CITY_CONFIG.maxResults);
+}
+
+async function requestCities(query, signal) {
+  if (API_CONFIG.useMock) {
+    await wait(API_CONFIG.mockDelayMs);
+    return MOCK_CITIES.filter(function (city) {
+      return city.name.toLowerCase().indexOf(query.toLowerCase()) === 0;
+    });
+  }
+  var response = await fetch(API_CONFIG.accessWebhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      stage: 'city',
+      query: query,
+      limit: CITY_CONFIG.maxResults,
+      manager_tg_id: Number(managerTelegramId) || null
+    }),
+    signal: signal
+  });
+  if (!response.ok) {
+    throw new Error('HTTP ' + response.status);
+  }
+  return parseCityResponse(await response.text());
+}
+
+async function searchCity(query) {
+  cancelCitySearch();
+  var requestNumber = cityState.request;
+  var key = query.toLowerCase();
+
+  if (cityState.cache.has(key)) {
+    showCityResults(query, cityState.cache.get(key));
+    return;
+  }
+  setCityNote(CITY_TEXTS.loading);
+
+  var controller = new AbortController();
+  cityState.controller = controller;
+  var timer = setTimeout(function () { controller.abort(); }, CITY_CONFIG.timeoutMs);
+  try {
+    var cities = await requestCities(query, controller.signal);
+    if (requestNumber !== cityState.request) {
+      return;
+    }
+    if (cities.length > 0) {
+      cityState.cache.set(key, cities);
+    }
+    showCityResults(query, cities);
+  } catch (error) {
+    if (requestNumber !== cityState.request) {
+      return;
+    }
+    logError('Пошук міста не вдався:', error);
+    showCityFailure(query);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function showCityFailure(query) {
+  setCityNote(CITY_TEXTS.failed, 'warning');
+  var retry = createElement('button', 'field__retry');
+  retry.type = 'button';
+  retry.textContent = 'Спробувати ще раз';
+  retry.addEventListener('click', function (event) {
+    event.stopPropagation(); // кнопка зникає з DOM — не вважати це кліком поза полем
+    searchCity(query);
+  });
+  cityElements.note.appendChild(retry);
+}
+
+function showCityResults(query, cities) {
+  var list = cityElements.list;
+  closeCityList();
+  cityState.results = cities;
+  list.innerHTML = '';
+
+  if (cities.length === 0) {
+    setCityNote(CITY_TEXTS.notFoundStart + query + CITY_TEXTS.notFoundEnd, 'warning');
+    return;
+  }
+  for (var i = 0; i < cities.length; i++) {
+    var option = createElement('li', 'city-list__item');
+    option.id = 'city-option-' + i;
+    option.setAttribute('role', 'option');
+    option.setAttribute('data-index', i);
+    option.textContent = '📍 ' + cities[i].name;
+    list.appendChild(option);
+  }
+  setCityNote(CITY_TEXTS.choose);
+  list.hidden = false;
+  list.scrollTop = 0;
+  cityElements.input.setAttribute('aria-expanded', 'true');
+  if (document.activeElement === cityElements.input) {
+    list.scrollIntoView({ block: 'nearest' }); // щоб список не ховався за клавіатурою
+  }
+}
+
+function selectCity(city) {
+  cancelCitySearch();
+  cityState.selected = city;
+  cityElements.input.value = city.name;
+  closeCityList();
+  setCityNote(CITY_TEXTS.selected + city.name, 'success');
+  showFieldError(fieldItems.city, '');
+  logInfo('Обрано місто:', city.name, city.UA_ID);
+}
+
+/* Стрілки — рух по списку, Enter — вибір, Escape — закрити. Enter у цьому полі не надсилає форму */
+function handleCityKeydown(event) {
+  var isOpen = !cityElements.list.hidden;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    if (isOpen && cityState.active >= 0) {
+      selectCity(cityState.results[cityState.active]);
+    }
+    return;
+  }
+  if (!isOpen) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    closeCityList();
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+    return;
+  }
+  event.preventDefault();
+  var count = cityState.results.length;
+  var step = event.key === 'ArrowDown' ? 1 : -1;
+  cityState.active = cityState.active < 0 && step < 0 ? count - 1 : (cityState.active + step + count) % count;
+  var options = cityElements.list.children;
+  for (var i = 0; i < options.length; i++) {
+    var isActive = i === cityState.active;
+    options[i].classList.toggle('city-list__item--active', isActive);
+    options[i].setAttribute('aria-selected', isActive ? 'true' : 'false');
+  }
+  cityElements.input.setAttribute('aria-activedescendant', options[cityState.active].id);
+  options[cityState.active].scrollIntoView({ block: 'nearest' });
+}
+
+/* ============: END city search :============ */
 
 
 /* ============: START expert availability :============ */
