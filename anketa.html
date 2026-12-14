@@ -2411,11 +2411,7 @@ async function requestCities(query, signal) {
       stage: 'city',
       query: query,
       limit: CITY_CONFIG.maxResults,
-      initDataUnsafe: {
-        user:{
-          id: Number(managerTelegramId) || null,
-        }
-      }
+      manager_tg_id: Number(managerTelegramId) || null,
     }),
     signal: signal
   });
@@ -2727,7 +2723,11 @@ async function checkExpertAvailability(expertId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         exprtID: Number(expertId),
-        manager_tg_id: managerId,
+        initDataUnsafe: {
+          user:{
+            id: managerId,
+          }
+        },
         stage: 'appointed'
       }),
       signal: controller.signal
