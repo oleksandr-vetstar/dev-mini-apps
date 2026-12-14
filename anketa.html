@@ -2411,7 +2411,11 @@ async function requestCities(query, signal) {
       stage: 'city',
       query: query,
       limit: CITY_CONFIG.maxResults,
-      manager_tg_id: Number(managerTelegramId) || null,
+      initDataUnsafe: {
+          user:{
+            id: Number(managerTelegramId) || null,
+          }
+      },
     }),
     signal: signal
   });
