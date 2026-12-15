@@ -2681,70 +2681,21 @@
         stage: { start: 'start', submit: 'submit' },
       };
 
-
-      // =================: Старт МОК-даних для розробки та тестування без Telegram :===================================
-
-      // МОК: щоб вимкнути, постав enabled: false
-      const MOCK_ACCESS = {
-        enabled: true,
-        payload: {
-          initData: 'query_id=MOCK&user=%7B%22id%22%3A99999999999%7D&auth_date=1765800000&hash=mock_hash',
-          initDataUnsafe: {
-            query_id: 'MOCK',
-            user: {
-              id: 99999999999,
-              first_name: 'Тест',
-              last_name: 'Водій',
-              username: 'test_driver',
-              language_code: 'uk',
-            },
-            auth_date: 1765800000,
-            hash: 'mock_hash',
-          },
-          themeParams: {},
-          platform: 'mock',
-          version: '9.0',
-        },
-      };
-
+      // Дані з Telegram, які йдуть на сервер. По них вебхук визначає, хто відкрив сторінку.
       function buildAccessPayload(stage = ACCESS_CONFIG.stage.start) {
         const tg = App.tg;
-        const telegramData = MOCK_ACCESS.enabled
-          ? MOCK_ACCESS.payload
-          : {
-              initData: tg ? (tg.initData || '') : '',
-              initDataUnsafe: tg ? (tg.initDataUnsafe || {}) : {},
-              themeParams: tg ? (tg.themeParams || {}) : {},
-              platform: tg ? (tg.platform || 'unknown') : 'unknown',
-              version: tg ? (tg.version || 'n/a') : 'n/a',
-            };
-
         return {
           source: ACCESS_CONFIG.source,
           ts: new Date().toISOString(),
-          ...telegramData,
+          initData: tg ? (tg.initData || '') : '',
+          initDataUnsafe: tg ? (tg.initDataUnsafe || {}) : {},
+          themeParams: tg ? (tg.themeParams || {}) : {},
+          platform: tg ? (tg.platform || 'unknown') : 'unknown',
+          version: tg ? (tg.version || 'n/a') : 'n/a',
           locationHref: location.href,
           stage,
         };
       }
-
-      // ====================: Кінець МОК-даних :===================================
-
-      // Дані з Telegram, які йдуть на сервер. По них вебхук визначає, хто відкрив сторінку.
-      // function buildAccessPayload(stage = ACCESS_CONFIG.stage.start) {
-      //   const tg = App.tg;
-      //   return {
-      //     source: ACCESS_CONFIG.source,
-      //     ts: new Date().toISOString(),
-      //     initData: tg ? (tg.initData || '') : '',
-      //     initDataUnsafe: tg ? (tg.initDataUnsafe || {}) : {},
-      //     themeParams: tg ? (tg.themeParams || {}) : {},
-      //     platform: tg ? (tg.platform || 'unknown') : 'unknown',
-      //     version: tg ? (tg.version || 'n/a') : 'n/a',
-      //     locationHref: location.href,
-      //     stage,
-      //   };
-      // }
 
       const LOCALE = 'uk-UA';
       const CURRENCY = 'грн';
