@@ -102,7 +102,7 @@ body {
   place-items: center;
   width: 44px;
   height: 44px;
-  /* padding: 0; */
+  padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: transparent;
@@ -115,6 +115,8 @@ body {
 .icon-button__icon { transition: transform .4s ease; }
 a.icon-button, a.header__logo { text-decoration: none; }
 .icon-button--light .icon-button__icon { transform: rotate(180deg); }
+
+.icon-button svg { width: 20px; height: 20px; }
 
 /* ===== Page / Form ===== */
 .page { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 16px 32px; }
