@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#1f4560">
+  <!-- Без кешу (справжній контроль — заголовок Cache-Control: no-store на сервері) -->
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="description" content="Тижневий звіт водія — Telegram Mini App">
   <title>Тижневий звіт водія</title>
 
@@ -164,6 +168,15 @@
       outline-offset: 2px;
     }
 
+    a.icon-button,
+    a.header__logo {
+      text-decoration: none;
+    }
+
+    .icon-button__icon--static {
+      transition: none;
+    }
+
     .icon-button__icon {
       transition: transform .4s ease;
     }
@@ -301,6 +314,9 @@
     }
 
     .notice-modal__actions {
+      display: flex;
+      flex-direction: column;
+      gap: 20px; 
       width: 100%;
       margin-top: 6px;
     }
@@ -1141,7 +1157,7 @@
       position: fixed;
       z-index: 500;
       left: 50%;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      top: calc(84px + env(safe-area-inset-top, 0px)); /* під шапкою */
       width: max-content;
       max-width: min(calc(100% - 32px), 460px);
       padding: 12px 16px;
@@ -1153,7 +1169,7 @@
       text-align: center;
       opacity: 0;
       pointer-events: none;
-      transform: translate(-50%, 10px);
+      transform: translate(-50%, -10px);
       transition: opacity .2s ease, transform .2s ease;
     }
 
@@ -1721,7 +1737,10 @@
   <!-- Спільна шапка: змінюйте назву та дії під конкретну сторінку -->
   <header class="header">
     <div class="header__brand">
-      <div class="header__logo" aria-hidden="true">
+      <!-- Варіант 1: стрілка «назад» на головну -->
+      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg class="icon-button__icon icon-button__icon--static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"></path></svg></a>
+      <!-- Варіант 2: логотип — теж посилання на головну -->
+      <a class="header__logo" href="#" data-home aria-label="На головну" title="На головну">
       <svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102.1 102.1">
         <defs>
           <style>
@@ -2151,10 +2170,12 @@
           </g>
         </g>
       </svg>
-      </div>
+      </a>
       <div class="header__title" id="app-title">Тижневий звіт водія</div>
     </div>
     <div class="header__actions">
+      <!-- Варіант 3: кнопка «будинок» -->
+      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg class="icon-button__icon icon-button__icon--static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></a>
       <button class="icon-button" id="theme-toggle" type="button" aria-label="Перемкнути тему" title="Перемкнути тему">
         <svg class="icon-button__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2347,6 +2368,8 @@
       <p class="notice-modal__message" id="notice-message"></p>
       <div class="notice-modal__actions">
         <button class="button button--primary" id="notice-action" type="button" hidden></button>
+        <!-- Варіант 4: «На головну» у кожному попапі (помилка, успіх, обмеження доступу) -->
+        <button class="button button--secondary" id="notice-home" type="button" data-home>На головну</button>
       </div>
     </div>
   </div>
@@ -2412,7 +2435,7 @@
               App.modal.close();
               return;
             }
-            // Додайте сюди навігацію назад, якщо вона потрібна конкретній сторінці.
+            goHome(); // Варіант 5: кнопка «Назад» самого Telegram
           },
 
           showBackButton(handler) {
@@ -2578,6 +2601,8 @@
           App.telegram.init();
           App.theme.apply(App.theme.getPreferred());
           App.modal.init();
+          // Варіант 5: показуємо кнопку «Назад» у шапці Telegram (вона веде на головну)
+          try { if (App.tg && App.tg.BackButton) App.tg.BackButton.show(); } catch (_) { }
 
           const themeToggle = document.getElementById('theme-toggle');
           if (themeToggle) themeToggle.addEventListener('click', App.theme.toggle);
@@ -2597,33 +2622,139 @@
          загальні механізми (Telegram, тема, модалка, toast) — з App вище.
          ======================================================== */
 
-      /* ---------- Config ---------- */
-      // GET  load   ?key=...  → [{
-      //   drivers: { id, fullname, advance },   // advance = ЗАЛИШОК авансу (balance after the previous reports), not the issued advance
-      //   car:     { id, license_plate_number, model, initial_odometr, last_odometr,
-      //              allowances: { allowance_gas, allowance_gasoline, allowance_diesel, allowance_<any other type> } },
-      //   fuel:    [{ type_fuel, price, prev_allowance }] | null   // taken from previous reports; null/empty on the first report
-      // }]
-      // Empty array / missing drivers or car = invalid key.
-      // Previous odometer = last_odometr if > 0, otherwise initial_odometr; if both are empty the driver enters the mileage manually.
-      // Any fuel/price/allowance may be null — the driver then fills them in himself.
+      /* ---------- Налаштування ---------- */
+      // Сторінка працює з двома вебхуками n8n.
       //
-      // POST submit: multipart/form-data — key, driver_id, car_id (separate fields),
-      //   data (JSON with ALL form data; summary.advance_balance_after is the new advance balance the server saves), odometer_photo
+      // 1) load — ПЕРШИЙ запит при відкритті сторінки (POST, JSON).
+      //    У тілі — дані з Telegram (див. buildAccessPayload).
+      //    Чи є доступ, вирішує лише вебхук, сторінка нічого не перевіряє сама:
+      //      • немає доступу → 403 і { "msg": "текст" } — сторінка просто покаже цей текст;
+      //      • є доступ      → 200 і дані водія та авто:
+      //    [{
+      //      drivers: { id, fullname, advance },   // advance — залишок авансу після попередніх звітів
+      //      car: { id, license_plate_number, model, initial_odometr, last_odometr,
+      //             allowances: { allowance_gas, allowance_gasoline, allowance_diesel, ... } },
+      //      fuel: [{ type_fuel, price, prev_allowance }] | null   // з попередніх звітів; для першого звіту null
+      //    }]
+      //    Попередній одометр = last_odometr, а якщо його немає — initial_odometr.
+      //    Якщо немає обох, водій вводить пробіг вручну.
+      //    fuel, price, allowance можуть бути null — тоді водій заповнить їх сам.
       //
-      // Errors: any non-2xx response may contain { "msg": "text" } (or [{ "msg": "text" }]).
-      // The text is shown to the driver; simple tags <br>, <b>, <strong>, <i>, <em>, <u> are rendered (see setRichText).
+      // 2) submit — відправка звіту (POST, multipart/form-data). Поля:
+      //    access (JSON з даними Telegram), driver_id, car_id,
+      //    data (JSON з усіма даними форми; summary.advance_balance_after — новий залишок авансу),
+      //    odometer_photo (файл).
+      //
+      // Будь-яка помилка (не 2xx) може містити { "msg": "текст" } — його побачить водій.
+      // У тексті працюють теги <br>, <b>, <strong>, <i>, <em>, <u>.
       const API = {
         load: 'https://n8n.vetai.win/webhook/ad41165b-1426-4124-ab45-13323cd65025',
         submit: 'https://n8n.vetai.win/webhook/cc725d65-df99-4fd3-93d1-a4f48422e917',
-        stubSubmit: false,
+        stubSubmit: false, // true — не надсилати звіт, лише імітувати успіх
       };
+
+      // Головна сторінка — ЄДИНЕ місце, де вона задається. Усі кнопки «На головну» ведуть сюди.
+      // Може бути повною адресою (https://...), відносною (/, ./index.html) або t.me-посиланням.
+      const HOME_URL = '/';
+
+      function goHome() {
+        const tg = App.tg;
+        if (/^https:\/\/t\.me\//.test(HOME_URL) && tg && tg.openTelegramLink) tg.openTelegramLink(HOME_URL);
+        else location.href = HOME_URL;
+      }
+
+      // Усі елементи з атрибутом data-home ведуть на головну
+      document.querySelectorAll('a[data-home]').forEach((a) => { a.href = HOME_URL; });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-home]')) return;
+        e.preventDefault();
+        App.telegram.haptic('light');
+        goHome();
+      });
+
+      // Повернення на сторінку кнопкою «назад» браузера (bfcache) — завантажуємо її заново
+      window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+      // Налаштування payload, який іде на сервер разом з кожним запитом
+      const ACCESS_CONFIG = {
+        source: 'driver_report',
+        stage: { start: 'start', submit: 'submit' },
+      };
+
+
+      // =================: Старт МОК-даних для розробки та тестування без Telegram :===================================
+
+      // МОК: щоб вимкнути, постав enabled: false
+      const MOCK_ACCESS = {
+        enabled: true,
+        payload: {
+          initData: 'query_id=MOCK&user=%7B%22id%22%3A99999999999%7D&auth_date=1765800000&hash=mock_hash',
+          initDataUnsafe: {
+            query_id: 'MOCK',
+            user: {
+              id: 99999999999,
+              first_name: 'Тест',
+              last_name: 'Водій',
+              username: 'test_driver',
+              language_code: 'uk',
+            },
+            auth_date: 1765800000,
+            hash: 'mock_hash',
+          },
+          themeParams: {},
+          platform: 'mock',
+          version: '9.0',
+        },
+      };
+
+      function buildAccessPayload(stage = ACCESS_CONFIG.stage.start) {
+        const tg = App.tg;
+        const telegramData = MOCK_ACCESS.enabled
+          ? MOCK_ACCESS.payload
+          : {
+              initData: tg ? (tg.initData || '') : '',
+              initDataUnsafe: tg ? (tg.initDataUnsafe || {}) : {},
+              themeParams: tg ? (tg.themeParams || {}) : {},
+              platform: tg ? (tg.platform || 'unknown') : 'unknown',
+              version: tg ? (tg.version || 'n/a') : 'n/a',
+            };
+
+        return {
+          source: ACCESS_CONFIG.source,
+          ts: new Date().toISOString(),
+          ...telegramData,
+          locationHref: location.href,
+          stage,
+        };
+      }
+
+      // ====================: Кінець МОК-даних :===================================
+
+      // Дані з Telegram, які йдуть на сервер. По них вебхук визначає, хто відкрив сторінку.
+      // function buildAccessPayload(stage = ACCESS_CONFIG.stage.start) {
+      //   const tg = App.tg;
+      //   return {
+      //     source: ACCESS_CONFIG.source,
+      //     ts: new Date().toISOString(),
+      //     initData: tg ? (tg.initData || '') : '',
+      //     initDataUnsafe: tg ? (tg.initDataUnsafe || {}) : {},
+      //     themeParams: tg ? (tg.themeParams || {}) : {},
+      //     platform: tg ? (tg.platform || 'unknown') : 'unknown',
+      //     version: tg ? (tg.version || 'n/a') : 'n/a',
+      //     locationHref: location.href,
+      //     stage,
+      //   };
+      // }
+
       const LOCALE = 'uk-UA';
       const CURRENCY = 'грн';
-      const DEFAULT_FUELS = ['gas', 'gasoline', 'diesel']; // always offered; other types come from the server data
-      // Names shown to the driver. Codes in the data stay English; a type missing here is shown by its code.
+      const DEFAULT_FUELS = ['gas', 'gasoline', 'diesel']; // ці види палива є завжди; інші приходять із сервера
+      // Назви для водія. Коди в даних англійською; якщо назви тут немає — показується код.
       const FUEL_LABELS = { gas: 'Газ', gasoline: 'Бензин', diesel: 'Дизель' };
       const ALLOWANCE_PREFIX = 'allowance_';
+      // Види палива, які не можна обрати одночасно. Кожна пара — взаємовиключна.
+      const INCOMPATIBLE_FUELS = [['gasoline', 'diesel']];
+      const conflictsOf = (type) => INCOMPATIBLE_FUELS.flatMap(([a, b]) => (type === a ? [b] : type === b ? [a] : []));
 
       /* ---------- Helpers ---------- */
       const byId = (id) => document.getElementById(id);
@@ -2649,7 +2780,7 @@
       }
 
       /* ---------- API ---------- */
-      // message = text from the server's "msg" (empty if the server sent none)
+      // message — текст із поля "msg" відповіді сервера (порожній, якщо сервер його не надіслав)
       class ApiError extends Error {
         constructor(status, message = '') { super(message); this.status = status; }
       }
@@ -2659,10 +2790,10 @@
         return typeof msg === 'string' ? msg.trim() : '';
       };
 
-      // Server response (array or object) → form data. Keys stay as the server sends them.
+      // Відповідь сервера (масив або об'єкт) → дані для форми. Назви полів лишаються як на сервері.
       function normalize(raw) {
         const item = Array.isArray(raw) ? raw[0] : raw;
-        if (!item?.drivers || !item?.car) throw new ApiError(404);
+        if (!item?.drivers || !item?.car) throw new ApiError(403, messageOf(raw)); // даних немає → показуємо повідомлення сервера
         const { drivers, car } = item;
         return {
           driver: { id: drivers.id, fullname: drivers.fullname, advance_balance: Number(drivers.advance) || 0 },
@@ -2679,7 +2810,7 @@
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeout);
         let res;
-        try { res = await fetch(url, { ...options, signal: ctrl.signal }); }
+        try { res = await fetch(url, { ...options, cache: 'no-store', signal: ctrl.signal }); }
         catch { throw new ApiError(0); }
         finally { clearTimeout(timer); }
         const body = await res.json().catch(() => null);
@@ -2687,19 +2818,24 @@
         return body ?? {};
       }
 
-      const loadReport = async (key) => normalize(await request(`${API.load}?key=${encodeURIComponent(key)}`));
+      // Перший запит: завжди надсилаємо дані з Telegram, відповідь (дані або 403) визначає сервер
+      const loadReport = async () => normalize(await request(API.load, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildAccessPayload(ACCESS_CONFIG.stage.start)),
+      }));
 
-      async function sendReport(key, data, photo, ids = {}) {
+      async function sendReport(data, photo, ids = {}) {
         const body = new FormData();
-        body.append('key', key);
-        Object.entries(ids).forEach(([k, v]) => body.append(k, v)); // driver_id, car_id — separate from the JSON
+        body.append('access', JSON.stringify(buildAccessPayload(ACCESS_CONFIG.stage.submit)));
+        Object.entries(ids).forEach(([k, v]) => body.append(k, v)); // driver_id, car_id — окремо від JSON
         body.append('data', JSON.stringify(data));
         body.append('odometer_photo', photo, photo.name);
-        if (API.stubSubmit) { await wait(700); return {}; } // stub while POST is not handled in n8n
+        if (API.stubSubmit) { await wait(700); return {}; }
         return request(API.submit, { method: 'POST', body }, 60000);
       }
 
-      // Text for the driver: the server's "msg" if there is one, otherwise a generic message
+      // Текст для водія: "msg" від сервера, а якщо його немає — стандартне повідомлення
       const errorText = (e) => e.message
         || (e.status
           ? `Код помилки: ${e.status}. Зверніться до ІТ відділу.`
@@ -2921,6 +3057,8 @@
           setTimeout(() => rootEl.remove(), reduceMotion.matches ? 0 : 400);
         };
 
+        const inputs = new Map(); // тип палива → checkbox
+
         fuelTypes(data).forEach((type) => {
           const label = make('label', 'radio');
           const input = make('input', 'radio__input');
@@ -2929,17 +3067,31 @@
           input.value = type;
           label.append(input, make('span', 'radio__text', fuelLabel(type)));
           picker.append(label);
+          inputs.set(type, input);
 
           const set = (on) => {
             input.checked = on;
             if (on) add(type); else remove(type);
           };
           input.addEventListener('change', () => {
-            if (input.checked) add(type); else remove(type);
+            if (input.checked) {
+              // Перевірка на дурня: знімаємо паливо, яке не сумісне з обраним
+              const dropped = conflictsOf(type).filter((t) => inputs.get(t)?.checked);
+              dropped.forEach((t) => { inputs.get(t).checked = false; remove(t); });
+              if (dropped.length) {
+                App.toast(`${fuelLabel(type)} і ${fuelLabel(dropped[0]).toLowerCase()} не можна обирати разом — «${fuelLabel(dropped[0])}» знято`);
+                App.telegram.haptic('warning');
+              }
+              add(type);
+            } else {
+              remove(type);
+            }
             App.telegram.haptic('light');
             onChange();
           });
-          if (previous.has(type) || allowanceOf(data.car, type) > 0) set(true); // preselect fuels used before
+          // Паливо з попередніх звітів обираємо одразу, але не якщо вже обране несумісне
+          const used = previous.has(type) || allowanceOf(data.car, type) > 0;
+          if (used && !conflictsOf(type).some((t) => inputs.get(t)?.checked)) set(true);
         });
 
         return {
@@ -2972,17 +3124,11 @@
       /* ---------- Main ---------- */
       let started = false;
 
-      function getKey() {
-        const fromUrl = new URLSearchParams(location.search).get('key');
-        const fromTelegram = App.tg && App.tg.initDataUnsafe && App.tg.initDataUnsafe.start_param;
-        return fromUrl || fromTelegram || null;
-      }
-
-      async function start(key) {
+      async function start() {
         loader.start();
         let data;
         try {
-          data = await loadReport(key);
+          data = await loadReport();
         } catch (e) {
           await loader.stop();
           App.telegram.haptic('error');
@@ -2990,20 +3136,22 @@
           Notice.open({
             type: denied ? 'warning' : 'error',
             title: denied ? 'Звіт недоступний' : 'Не вдалося завантажити дані',
-            text: errorText(e),
+            text: denied && !e.message
+              ? 'У вас немає доступу до цієї сторінки. Якщо ви вважаєте, що це помилка, зверніться до ІТ відділу.'
+              : errorText(e),
             blocking: true,
             actionText: denied ? '' : 'Спробувати ще',
-            action: () => start(key),
+            action: () => start(),
           });
           return;
         }
 
         await loader.stop();
         byId('content').hidden = false;
-        buildReport(key, data);
+        buildReport(data);
       }
 
-      function buildReport(key, data) {
+      function buildReport(data) {
         const { driver, car } = data;
         const prev = car.previous_odometer;
         const form = byId('report');
@@ -3014,10 +3162,10 @@
         byId('driver-name').textContent = driver.fullname;
         byId('car-number').textContent = car.license_plate_number;
         byId('car-model').textContent = car.model;
-        byId('driver-id').value = driver.id; // hidden fields with IDs that go into the report
+        byId('driver-id').value = driver.id; // приховані поля з ID, які підуть у звіт
         byId('car-id').value = car.id;
 
-        // No previous odometer (0) → the system cannot calculate the mileage, so the driver enters it
+        // Попереднього одометра немає (0) → пробіг не порахувати, тому водій вводить його сам
         const manual = prev <= 0;
         byId('odometer-prev').textContent = manual ? 'немає даних' : `${prev.toLocaleString(LOCALE)} км`;
         byId('mileage-collapse').classList.toggle('collapse--open', manual);
@@ -3031,7 +3179,7 @@
         monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
         const sunday = new Date(monday);
         sunday.setDate(monday.getDate() + 6);
-        const initialPeriod = { from: iso(monday), to: iso(sunday) }; // default: current week, Mon–Sun
+        const initialPeriod = { from: iso(monday), to: iso(sunday) }; // за замовчуванням — поточний тиждень, пн–нд
         dFrom.value = initialPeriod.from;
         dTo.value = initialPeriod.to;
 
@@ -3063,9 +3211,9 @@
           ? Math.max(0, num(mileage.value))
           : odo.value ? Math.max(0, num(odo.value) - prev) : 0);
         const fuelSum = (rows) => Math.floor(rows.reduce((s, r) => s + r.amount, 0));
-        // The driver is compensated for all the fuel he reports (the advance is not subtracted from what he sees).
+        // Водієві компенсується все паливо, яке він вказав (аванс від цієї суми не віднімається).
         const compensation = () => fuelSum(fuel.rows());
-        // Advance balance after this report = balance received from the server − fuel. Can be negative (driver overspent). The server saves it.
+        // Залишок авансу після звіту = залишок із сервера − паливо. Може бути від'ємним. Його зберігає сервер.
         const balanceAfter = () => round(driver.advance_balance - compensation());
         const fuel = initFuel({
           picker: byId('fuel-picker'),
@@ -3100,7 +3248,7 @@
         mileage.addEventListener('input', () => { setInvalid(byId('mileage-field'), ''); recalc(); });
         recalc();
 
-        /* --- validation: rules live in one place; run on blur and again on submit --- */
+        /* --- перевірка полів: правила в одному місці, виконуються при виході з поля й при відправці --- */
         const rules = {
           from: () => (dFrom.value ? '' : 'Вкажіть дату початку'),
           to: () => (!dTo.value ? 'Вкажіть дату завершення' : dTo.value < dFrom.value ? 'Не раніше за дату початку' : ''),
@@ -3112,8 +3260,8 @@
           mileage: () => (!manual ? '' : !mileage.value ? 'Вкажіть пробіг за період' : num(mileage.value) <= 0 ? 'Пробіг має бути більше 0 км' : ''),
         };
 
-        // Check a field only when the driver has left it, not on every keystroke.
-        // An empty field is not flagged here (the driver may just be tabbing through) — "required" is checked on submit.
+        // Поле перевіряється, коли водій з нього вийшов, а не на кожен символ.
+        // Порожнє поле тут не підсвічується — «обов'язкове» перевіряється при відправці.
         odo.addEventListener('blur', () => { if (odo.value !== '') setInvalid(byId('odometer-field'), rules.odometer()); });
         mileage.addEventListener('blur', () => { if (mileage.value !== '') setInvalid(byId('mileage-field'), rules.mileage()); });
         [dFrom, dTo].forEach((el) => el.addEventListener('blur', () => {
@@ -3124,6 +3272,9 @@
         function fuelError() {
           const rows = fuel.rows();
           if (!rows.length) return 'Оберіть хоча б один вид палива';
+          const chosen = rows.map((r) => r.type);
+          const clash = chosen.find((t) => conflictsOf(t).some((c) => chosen.includes(c)));
+          if (clash) return `${fuelLabel(clash)} і ${fuelLabel(conflictsOf(clash)[0]).toLowerCase()} не можна вказувати разом`;
           if (rows.some((r) => !(r.consumption > 0 && r.price > 0))) return 'Вкажіть норму й ціну для кожного обраного палива';
           return rows.some((r) => r.liters > 0) ? '' : 'Пройдено 0 км — перевірте показник одометра';
         }
@@ -3160,7 +3311,7 @@
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           if (!validate()) return;
-          // Send all form data grouped by meaning; an empty field → null (checked on the server)
+          // Усі дані форми, згруповані за змістом; порожнє поле → null (перевіряє сервер)
           const rows = fuel.rows();
           const file = photo.file;
           const val = (el) => (el.value === '' ? null : num(el.value));
@@ -3190,7 +3341,7 @@
           App.setLoading(submit, true, 'Надсилаємо…');
           submit.classList.add('button--loading');
           try {
-            const res = await sendReport(key, payload, file, { driver_id: byId('driver-id').value, car_id: byId('car-id').value });
+            const res = await sendReport(payload, file, { driver_id: byId('driver-id').value, car_id: byId('car-id').value });
             sent = true;
             guard(false);
             form.classList.add('report--sent');
@@ -3225,18 +3376,9 @@
       document.addEventListener('app:ready', () => {
         if (started) return;
         started = true;
-        const key = getKey();
-        if (!key) {
-          loader.stop();
-          Notice.open({
-            type: 'warning',
-            title: 'Доступ обмежено',
-            text: 'Якщо ви важаєте, що це помилка, зверніться до ІТ відділу.',
-            blocking: true,
-          });
-          return;
-        }
-        start(key);
+        // Перевірки доступу на сторінці немає: запит на вебхук іде завжди,
+        // а дозвіл чи 403 визначає сервер.
+        start();
       });
 
       /* ---------- Start-up (після реєстрації обробників сторінки) ---------- */
