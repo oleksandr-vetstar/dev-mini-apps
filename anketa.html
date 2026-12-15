@@ -113,6 +113,7 @@ body {
 .icon-button:hover { color: var(--color-text); border-color: var(--color-accent); }
 .icon-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .icon-button__icon { transition: transform .4s ease; }
+a.icon-button, a.header__logo { text-decoration: none; }
 .icon-button--light .icon-button__icon { transform: rotate(180deg); }
 
 /* ===== Page / Form ===== */
@@ -206,7 +207,7 @@ body {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.notice-modal__actions { width: 100%; margin-top: 6px; }
+.notice-modal__actions { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 6px; } /* gap — відступ між кнопками */
 .notice-modal__actions .button { width: 100%; }
 body.is-notice-open { overflow: hidden; }
 @media (max-width: 480px) {
@@ -315,6 +316,8 @@ body.is-notice-open { overflow: hidden; }
 }
 .button--primary { background: var(--gradient-accent); color: var(--color-on-accent); }
 .button--primary:hover { filter: brightness(1.12); }
+.button--secondary { background: transparent; color: var(--color-text); border: 1px solid var(--color-border); }
+.button--secondary:hover { border-color: var(--color-accent); }
 .button:active { transform: scale(.98); }
 .button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .button:disabled { opacity: .6; cursor: progress; }
@@ -500,7 +503,10 @@ body.is-modal-open { overflow: hidden; }
 <body>
   <header class="header">
     <div class="header__brand">
-        <div class="header__logo">
+      <!-- Варіант 1: стрілка «назад» на головну -->
+      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></a>
+      <!-- Варіант 2: логотип — теж посилання на головну -->
+      <a class="header__logo" href="#" data-home aria-label="На головну" title="На головну">
 
 <?xml version="1.0" encoding="UTF-8"?>
 <svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102.1 102.1">
@@ -758,10 +764,12 @@ body.is-modal-open { overflow: hidden; }
   </g>
 </svg>
 
-        </div>
+      </a>
       <span class="header__title">Заявка на навчання</span>
     </div>
     <div class="header__actions">
+      <!-- Варіант 3: кнопка «будинок» -->
+      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></a>
       <button class="icon-button" type="button" id="info-button" aria-label="Пам’ятка для менеджера" aria-haspopup="dialog" aria-controls="info-modal">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
       </button>
@@ -918,6 +926,8 @@ body.is-modal-open { overflow: hidden; }
       <p class="notice-modal__message" id="notice-message"></p>
       <div class="notice-modal__actions" id="notice-actions">
         <button class="button button--primary" type="button" id="notice-confirm">Зрозуміло</button>
+        <!-- Варіант 4: «На головну» у кожному попапі -->
+        <button class="button button--secondary" type="button" id="notice-home" data-home>На головну</button>
       </div>
     </div>
   </div>
@@ -941,6 +951,15 @@ var TG_CONFIG = {
 };
 
 /* ============: END config telegram :============ */
+
+
+/* ============: START config home :============ */
+
+/* Головна сторінка — ЄДИНЕ місце, де вона задається. Усі кнопки «На головну» ведуть сюди.
+   Може бути повною адресою (https://...), відносною (/, ./index.html) або t.me-посиланням. */
+var HOME_URL = '/';
+
+/* ============: END config home :============ */
 
 
 /* ============: START config access :============ */
@@ -1264,6 +1283,11 @@ function initTelegram() {
     tg.disableVerticalSwipes();
   }
   tg.onEvent('themeChanged', handleTelegramThemeChanged);
+  // Варіант 5: кнопка «Назад» у шапці Telegram веде на головну
+  if (tg.BackButton && isTelegramVersionAtLeast('6.1')) {
+    tg.BackButton.show();
+    tg.BackButton.onClick(goHome);
+  }
 }
 
 /* Фарбує шапку й фон Telegram під тему сторінки (довільні кольори підтримуються з версії 6.9) */
@@ -1512,6 +1536,39 @@ function go(url, params) {
   window.location.replace(target.toString());
 }
 
+/* Перехід на головну сторінку (адреса — HOME_URL) */
+function goHome() {
+  logInfo('Перехід на головну');
+  if (/^https:\/\/t\.me\//.test(HOME_URL) && tg && tg.openTelegramLink) {
+    tg.openTelegramLink(HOME_URL);
+  } else {
+    window.location.href = HOME_URL;
+  }
+}
+
+/* Усі елементи з атрибутом data-home ведуть на головну */
+function handleHomeClick(event) {
+  if (!event.target.closest('[data-home]')) {
+    return;
+  }
+  event.preventDefault();
+  goHome();
+}
+
+function initHome() {
+  var links = document.querySelectorAll('a[data-home]');
+  for (var i = 0; i < links.length; i++) {
+    links[i].href = HOME_URL;
+  }
+  document.addEventListener('click', handleHomeClick);
+  // Повернення кнопкою «назад» браузера (bfcache) — завантажуємо сторінку заново
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+}
+
 function showGate() {
   formElement.hidden = true;
   gateElement.hidden = false;
@@ -1546,6 +1603,21 @@ function setGateStatus(message, isError, kind) {
   }
 }
 
+/* Попап про відсутність доступу або помилку перевірки: завжди з кнопкою «На головну».
+   Текст береться з ACCESS_ERROR_VIEW (теги з підказки прибираються), емодзі — ті самі. */
+function showAccessPopup(message, kind) {
+  var view = ACCESS_ERROR_VIEW[kind] || ACCESS_ERROR_VIEW.serverError;
+  var canRetry = kind !== 'denied'; // при відмові повтор нічого не змінить
+  openNoticePopup({
+    type: 'warning',
+    icon: view.emoji,
+    title: message.replace(/\.$/, ''),
+    message: view.hint.replace(/<[^>]*>/g, ''),
+    buttonLabel: canRetry ? 'Спробувати ще раз' : false,
+    onConfirm: canRetry ? startApp : null
+  });
+}
+
 /* Відмова або помилка: або переходимо на fallbackUrl, або лишаємось і даємо спробувати ще раз */
 function denyAccess(message, kind) {
   if (ACCESS_CONFIG.fallbackUrl) {
@@ -1556,6 +1628,7 @@ function denyAccess(message, kind) {
   } else {
     setGateStatus(message, true, kind);
     gateRetryElement.hidden = false;
+    showAccessPopup(message, kind);
   }
   return false;
 }
@@ -2148,6 +2221,7 @@ var NOTICE_PRESETS = {
 
 var noticeModalElement = null;
 var noticeTriggerElement = null;
+var noticeConfirmHandler = null; /* що виконати після натискання головної кнопки попапа */
 
 function openNoticePopup(options) {
   var settings = options || {};
@@ -2165,19 +2239,19 @@ function openNoticePopup(options) {
   messageElement.textContent = settings.message || '';
   iconElement.textContent = settings.icon || icons[type];
 
+  // buttonLabel: false ховає лише головну кнопку; «На головну» лишається завжди
+  noticeConfirmHandler = settings.onConfirm || null;
   if (settings.buttonLabel === false || settings.button === false) {
-    actionsElement.hidden = true;
+    confirmElement.hidden = true;
   } else {
-    actionsElement.hidden = false;
+    confirmElement.hidden = false;
     confirmElement.textContent = settings.buttonLabel || 'Зрозуміло';
   }
 
   noticeModalElement.classList.add('notice-modal--open');
   noticeModalElement.setAttribute('aria-hidden', 'false');
   document.body.classList.add('is-notice-open');
-  if (!actionsElement.hidden) {
-    confirmElement.focus();
-  }
+  (confirmElement.hidden ? document.getElementById('notice-home') : confirmElement).focus();
   logInfo('Відкрито модальне повідомлення:', titleElement.textContent);
 }
 
@@ -2196,17 +2270,28 @@ function closeNoticePopup() {
 
 function initNoticePopup() {
   noticeModalElement = document.getElementById('notice-modal');
-  document.getElementById('notice-confirm').addEventListener('click', closeNoticePopup);
+  document.getElementById('notice-confirm').addEventListener('click', function () {
+    var handler = noticeConfirmHandler;
+    closeNoticePopup();
+    if (handler) {
+      handler();
+    }
+  });
   // Навмисно немає закриття кліком по фону або клавішею Escape.
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Tab' && noticeModalElement.classList.contains('notice-modal--open')) {
-      var confirmButton = document.getElementById('notice-confirm');
-      if (!confirmButton.closest('.notice-modal__actions').hidden) {
-        event.preventDefault();
-        confirmButton.focus();
-      } else {
-        event.preventDefault();
+      // Фокус ходить колом лише між кнопками попапа
+      event.preventDefault();
+      var buttons = [];
+      var all = noticeModalElement.querySelectorAll('.notice-modal__actions .button');
+      for (var i = 0; i < all.length; i++) {
+        if (!all[i].hidden) {
+          buttons.push(all[i]);
+        }
       }
+      var index = buttons.indexOf(document.activeElement);
+      var next = event.shiftKey ? index - 1 : index + 1;
+      buttons[(next + buttons.length) % buttons.length].focus();
     }
   });
 }
@@ -3031,6 +3116,7 @@ function init() {
   initTheme();
   initInfoModal();
   initNoticePopup();
+  initHome();
   buildForm(); // форма будується одразу, але лишається прихованою до відповіді сервера
 
   formElement.addEventListener('input', handleFormInput);
