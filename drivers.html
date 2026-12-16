@@ -119,6 +119,11 @@
       min-width: 0;
     }
 
+    html,
+    body {
+      overscroll-behavior-x: none; /* без свайпу «назад» */
+    }
+
     .header__logo {
       flex: none;
       display: grid;
@@ -166,11 +171,6 @@
     .icon-button:focus-visible {
       outline: 2px solid var(--color-focus);
       outline-offset: 2px;
-    }
-
-    a.icon-button,
-    a.header__logo {
-      text-decoration: none;
     }
 
     .icon-button__icon--static {
@@ -1737,10 +1737,7 @@
   <!-- Спільна шапка: змінюйте назву та дії під конкретну сторінку -->
   <header class="header">
     <div class="header__brand">
-      <!-- Варіант 1: стрілка «назад» на головну -->
-      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg class="icon-button__icon icon-button__icon--static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"></path></svg></a>
-      <!-- Варіант 2: логотип — теж посилання на головну -->
-      <a class="header__logo" href="#" data-home aria-label="На головну" title="На головну">
+      <div class="header__logo" aria-hidden="true">
       <svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102.1 102.1">
         <defs>
           <style>
@@ -2170,12 +2167,10 @@
           </g>
         </g>
       </svg>
-      </a>
+      </div>
       <div class="header__title" id="app-title">Тижневий звіт водія</div>
     </div>
     <div class="header__actions">
-      <!-- Варіант 3: кнопка «будинок» -->
-      <a class="icon-button" href="#" data-home aria-label="На головну" title="На головну"><svg class="icon-button__icon icon-button__icon--static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></a>
       <button class="icon-button" id="theme-toggle" type="button" aria-label="Перемкнути тему" title="Перемкнути тему">
         <svg class="icon-button__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2368,8 +2363,6 @@
       <p class="notice-modal__message" id="notice-message"></p>
       <div class="notice-modal__actions">
         <button class="button button--primary" id="notice-action" type="button" hidden></button>
-        <!-- Варіант 4: «На головну» у кожному попапі (помилка, успіх, обмеження доступу) -->
-        <button class="button button--secondary" id="notice-home" type="button" data-home>На головну</button>
       </div>
     </div>
   </div>
@@ -2416,7 +2409,7 @@
               App.telegram.syncViewport();
               tg.onEvent('viewportChanged', App.telegram.syncViewport);
               tg.onEvent('themeChanged', App.theme.syncFromTelegram);
-              tg.onEvent('backButtonClicked', App.telegram.handleBackButton);
+              if (tg.BackButton) tg.BackButton.hide();
             } catch (error) {
               console.warn('[App] Не вдалося повністю ініціалізувати Telegram SDK:', error);
             }
@@ -2428,30 +2421,6 @@
             if (!App.tg) return;
             const height = App.tg.viewportStableHeight || App.tg.viewportHeight;
             if (height) root.style.setProperty('--tg-viewport-stable-height', height + 'px');
-          },
-
-          handleBackButton() {
-            if (App.modal.isOpen()) {
-              App.modal.close();
-              return;
-            }
-            goHome(); // Варіант 5: кнопка «Назад» самого Telegram
-          },
-
-          showBackButton(handler) {
-            if (!App.tg || !App.tg.BackButton) return;
-            App._backHandler = handler || null;
-            App.tg.BackButton.show();
-            if (handler) App.tg.onEvent('backButtonClicked', handler);
-          },
-
-          hideBackButton() {
-            if (!App.tg || !App.tg.BackButton) return;
-            App.tg.BackButton.hide();
-            if (App._backHandler) {
-              App.tg.offEvent('backButtonClicked', App._backHandler);
-              App._backHandler = null;
-            }
           },
 
           haptic(type) {
@@ -2601,8 +2570,6 @@
           App.telegram.init();
           App.theme.apply(App.theme.getPreferred());
           App.modal.init();
-          // Варіант 5: показуємо кнопку «Назад» у шапці Telegram (вона веде на головну)
-          try { if (App.tg && App.tg.BackButton) App.tg.BackButton.show(); } catch (_) { }
 
           const themeToggle = document.getElementById('theme-toggle');
           if (themeToggle) themeToggle.addEventListener('click', App.theme.toggle);
@@ -2653,24 +2620,17 @@
         stubSubmit: false, // true — не надсилати звіт, лише імітувати успіх
       };
 
-      // Головна сторінка — ЄДИНЕ місце, де вона задається. Усі кнопки «На головну» ведуть сюди.
-      // Може бути повною адресою (https://...), відносною (/, ./index.html) або t.me-посиланням.
-      const HOME_URL = 'https://oleksandr-vetstar.github.io/dev-mini-apps/index.html';
-
-      function goHome() {
-        const tg = App.tg;
-        if (/^https:\/\/t\.me\//.test(HOME_URL) && tg && tg.openTelegramLink) tg.openTelegramLink(HOME_URL);
-        else location.href = HOME_URL;
-      }
-
-      // Усі елементи з атрибутом data-home ведуть на головну
-      document.querySelectorAll('a[data-home]').forEach((a) => { a.href = HOME_URL; });
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('[data-home]')) return;
-        e.preventDefault();
-        App.telegram.haptic('light');
-        goHome();
-      });
+      /* ---------- Заборона повернення назад ---------- */
+      // Додаємо в історію копію поточної сторінки: «назад» лишає водія тут.
+      const lockHistory = () => history.pushState({ locked: true }, '', location.href);
+      lockHistory();
+      window.addEventListener('popstate', lockHistory);
+      // Деякі браузери ігнорують записи, додані без дії користувача, тому повторюємо після першого дотику.
+      const lockOnGesture = () => {
+        lockHistory();
+        ['click', 'touchend', 'keydown'].forEach((t) => document.removeEventListener(t, lockOnGesture, true));
+      };
+      ['click', 'touchend', 'keydown'].forEach((t) => document.addEventListener(t, lockOnGesture, true));
 
       // Повернення на сторінку кнопкою «назад» браузера (bfcache) — завантажуємо її заново
       window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
